@@ -1,68 +1,195 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MapPin, Search } from "lucide-react";
 import { motion } from "framer-motion";
-import { mockUsers } from "@/data/mockData";
-import { UserAvatar } from "@/components/chat/UserAvatar";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
+import { UserAvatar } from "@/components/chat/UserAvatar";
+import { usersApi } from "@/api/users.api";
+import { friendsApi } from "@/api/friends.api";
+import { toast } from "sonner";
+
+type User = {
+  _id: string;
+  name: string;
+  username: string;
+  email: string;
+  avatar?: { url?: string };
+  distance?: number;
+};
 
 const SearchPage = () => {
   const [query, setQuery] = useState("");
-  const [filterDistance, setFilterDistance] = useState(false);
+  const [nearbyMode, setNearbyMode] = useState(true);
+  const [radius, setRadius] = useState(5000);
+  const [users, setUsers] = useState<User[]>([]);
+  const [loading, setLoading] = useState(false);
 
-  const allUsers = mockUsers.filter(u => u.id !== "me");
-  const filtered = allUsers
-    .filter(u => u.name.toLowerCase().includes(query.toLowerCase()))
-    .filter(u => (!filterDistance || u.distance !== undefined))
-    .sort((a, b) => filterDistance ? ((a.distance || 999) - (b.distance || 999)) : 0);
+  /* ---------- Location ---------- */
+  const enableLocation = () => {
+    if (!navigator.geolocation) {
+      toast.error("Geolocation not supported");
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          await usersApi.updateLocation(
+            pos.coords.latitude,
+            pos.coords.longitude
+          );
+          toast.success("Location updated");
+          loadNearby();
+        } catch {
+          toast.error("Failed to update location");
+        }
+      },
+      () => toast.error("Location permission denied")
+    );
+  };
+
+  /* ---------- Search ---------- */
+  const loadSearch = async () => {
+    if (!query.trim()) {
+      setUsers([]);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const data = await usersApi.search(query);
+      setUsers(data.users || []);
+    } catch {
+      toast.error("Search failed");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /* ---------- Nearby ---------- */
+  const loadNearby = async () => {
+    setLoading(true);
+    try {
+      const data = await usersApi.nearby(radius);
+      setUsers(data.users || []);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Failed to load nearby users");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /* ---------- Effect ---------- */
+  useEffect(() => {
+    if (nearbyMode) {
+      loadNearby();
+    } else {
+      const t = setTimeout(loadSearch, 400);
+      return () => clearTimeout(t);
+    }
+  }, [query, nearbyMode, radius]);
+
+  /* ---------- Friend Request ---------- */
+  const sendRequest = async (id: string) => {
+    try {
+      await friendsApi.sendRequest(id);
+      toast.success("Friend request sent");
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Request failed");
+    }
+  };
 
   return (
     <AppLayout>
       <div className="max-w-2xl mx-auto p-6">
-        <h1 className="text-2xl font-bold text-foreground mb-6">Find People</h1>
+        <h1 className="text-2xl font-bold text-foreground mb-6">
+          Find People
+        </h1>
 
-        <div className="flex gap-2 mb-6">
+        {/* Search + Nearby Toggle */}
+        <div className="flex gap-2 mb-4">
           <div className="flex-1 relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <input
               type="text"
-              placeholder="Search by name..."
+              placeholder="Search by name / username"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="w-full h-10 pl-10 pr-4 rounded-xl bg-card border border-border text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-2 focus:ring-primary/30"
+              disabled={nearbyMode}
+              className="w-full h-10 pl-10 pr-4 rounded-xl bg-card border border-border text-sm outline-none"
             />
           </div>
+
           <Button
-            variant={filterDistance ? "default" : "outline"}
-            onClick={() => setFilterDistance(!filterDistance)}
+            variant={nearbyMode ? "default" : "outline"}
+            onClick={() => setNearbyMode(!nearbyMode)}
             className="gap-2"
           >
-            <MapPin className="h-4 w-4" /> Nearby
+            <MapPin className="h-4 w-4" />
+            Nearby
           </Button>
         </div>
 
-        <div className="space-y-2">
-          {filtered.map((user, i) => (
-            <motion.div
-              key={user.id}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.05 }}
-              className="flex items-center gap-3 p-3 rounded-xl bg-card border border-border hover:shadow-md transition-shadow"
+        {/* Nearby Controls */}
+        {nearbyMode && (
+          <div className="flex gap-2 mb-4">
+            <Button variant="outline" onClick={enableLocation}>
+              Enable Location
+            </Button>
+
+            <select
+              className="border rounded p-2"
+              value={radius}
+              onChange={(e) => setRadius(Number(e.target.value))}
             >
-              <UserAvatar src={user.avatar} name={user.name} status={user.status} size="md" />
-              <div className="flex-1 min-w-0">
-                <p className="font-semibold text-sm text-foreground">{user.name}</p>
-                <p className="text-xs text-muted-foreground">
-                  {user.status === "online" ? "Online" : `Last seen ${user.lastSeen || "recently"}`}
-                  {user.distance !== undefined && ` · ${user.distance} km away`}
-                </p>
-              </div>
-              <Button size="sm" variant={user.isFriend ? "secondary" : "default"}>
-                {user.isFriend ? "Friends" : "Add Friend"}
-              </Button>
-            </motion.div>
-          ))}
+              <option value={1000}>1 km</option>
+              <option value={5000}>5 km</option>
+              <option value={10000}>10 km</option>
+              <option value={25000}>25 km</option>
+            </select>
+          </div>
+        )}
+
+        {/* Results */}
+        <div className="space-y-2">
+          {loading ? (
+            <p className="text-muted-foreground">Loading...</p>
+          ) : users.length === 0 ? (
+            <p className="text-muted-foreground text-sm">
+              No users found
+            </p>
+          ) : (
+            users.map((user, i) => (
+              <motion.div
+                key={user._id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.05 }}
+                className="flex items-center gap-3 p-3 rounded-xl bg-card border border-border hover:shadow-md transition-shadow"
+              >
+                <UserAvatar
+                  src={user.avatar?.url}
+                  name={user.name}
+                  size="md"
+                />
+
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold text-sm text-foreground">
+                    {user.name}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    @{user.username}
+                    {user.distance !== undefined &&
+                      ` · ${user.distance} km away`}
+                  </p>
+                </div>
+
+                <Button size="sm" onClick={() => sendRequest(user._id)}>
+                  Add Friend
+                </Button>
+              </motion.div>
+            ))
+          )}
         </div>
       </div>
     </AppLayout>
