@@ -10,6 +10,7 @@ const navItems = [
   { icon: MessageCircle, label: "Chat", path: "/chat" },
   { icon: Search, label: "Search", path: "/search" },
   { icon: Users, label: "Friends", path: "/friends" },
+  { icon: Users, label: "Requests", path: "/friends/requests" },
   { icon: UsersRound, label: "Groups", path: "/groups" },
   { icon: Bell, label: "Alerts", path: "/notifications" },
 ];
