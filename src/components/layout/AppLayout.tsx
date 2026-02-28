@@ -2,6 +2,9 @@ import { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { MessageCircle, Search, Users, UsersRound, Bell, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/store/auth.store";
+import { authApi } from "@/api/auth.api";
+import { socket } from "@/socket/socket";
 
 const navItems = [
   { icon: MessageCircle, label: "Chat", path: "/chat" },
@@ -14,6 +17,14 @@ const navItems = [
 export const AppLayout = ({ children }: { children: ReactNode }) => {
   const location = useLocation();
   const navigate = useNavigate();
+  const logoutStore = useAuthStore((s) => s.logout);
+
+  const handleLogout = async () => {
+    await authApi.logout();
+    socket.disconnect();
+    logoutStore();
+    navigate("/");
+  };
 
   return (
     <div className="flex flex-col h-screen">
@@ -23,7 +34,7 @@ export const AppLayout = ({ children }: { children: ReactNode }) => {
           <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center">
             <MessageCircle className="h-4 w-4 text-primary-foreground" />
           </div>
-          <span className="font-bold text-foreground hidden sm:block">ChatterBox</span>
+          <span className="font-bold text-foreground hidden sm:block">Synapse Chat</span>
         </div>
 
         <nav className="flex items-center gap-1">
@@ -48,7 +59,7 @@ export const AppLayout = ({ children }: { children: ReactNode }) => {
         </nav>
 
         <button
-          onClick={() => navigate("/")}
+          onClick={handleLogout}
           className="h-9 w-9 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
         >
           <LogOut className="h-4 w-4" />
