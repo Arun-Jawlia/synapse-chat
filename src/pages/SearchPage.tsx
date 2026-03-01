@@ -19,7 +19,7 @@ type User = {
 
 const SearchPage = () => {
   const [query, setQuery] = useState("");
-  const [nearbyMode, setNearbyMode] = useState(true);
+  const [nearbyMode, setNearbyMode] = useState(false);
   const [radius, setRadius] = useState(5000);
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(false);

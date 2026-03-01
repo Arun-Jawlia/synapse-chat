@@ -14,7 +14,8 @@ export const StatusIndicator = ({ status, size = "md", className }: StatusIndica
       "rounded-full border-2 border-card block",
       sizeMap[size],
       status === "online" && "bg-online animate-pulse-online",
-      status === "offline" && "bg-offline",
+      // status === "offline" && "bg-offline",
+      status === "offline",
       status === "away" && "bg-away",
       className
     )}

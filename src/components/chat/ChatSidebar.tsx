@@ -6,6 +6,7 @@ import { useAuthStore } from "@/store/auth.store";
 import { chatsApi } from "@/api/chats.api";
 import { useChatListStore } from "@/store/chatList.store";
 import { usePresenceStore } from "@/store/presence.store";
+import { toast } from "sonner";
 
 interface ChatSidebarProps {
   chats: any[];
@@ -18,7 +19,6 @@ export const ChatSidebar = ({ chats = [], activeChat, onSelectChat }: ChatSideba
   const user = useAuthStore(s => s.user);
   const { loadChats } = useChatListStore();
   const { onlineUsers } = usePresenceStore();
-  console.log("Online users in sidebar:", onlineUsers);
 
   /* ---------- CHAT META ---------- */
   const getChatMeta = (chat: any) => {
@@ -38,7 +38,6 @@ export const ChatSidebar = ({ chats = [], activeChat, onSelectChat }: ChatSideba
 
     const other = chat.members?.find((m: any) => m._id !== user?.id);
     const isChatOnline = !!onlineUsers[String(other?._id)];
-    console.log(isChatOnline)
 
     return {
       name: other?.name || "User",
@@ -53,7 +52,6 @@ export const ChatSidebar = ({ chats = [], activeChat, onSelectChat }: ChatSideba
       .map(chat => {
         const meta = getChatMeta(chat);
 
-        console.log(meta)
         return {
           ...chat,
           chatName: meta.name,
@@ -91,7 +89,7 @@ export const ChatSidebar = ({ chats = [], activeChat, onSelectChat }: ChatSideba
 
       loadChats();
     } catch (err) {
-      console.error("Pin toggle failed");
+      toast.error("Failed to update pin status. Please try again.");
     }
   };
 

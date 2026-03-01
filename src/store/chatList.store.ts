@@ -26,7 +26,7 @@ export const useChatListStore = create<ChatListState>((set, get) => ({
   markChatRead: (chatId) =>
     set((state) => ({
       chats: state.chats.map((c) =>
-        c._id === chatId ? { ...c, unreadCount: 0 } : c
+        c._id === chatId ? { ...c, unreadCount: 0 } : c,
       ),
     })),
 
@@ -35,7 +35,6 @@ export const useChatListStore = create<ChatListState>((set, get) => ({
       set((state) => ({
         chats: state.chats.map((c) => {
           if (c._id !== chatId) return c;
-          console.log(c)
           return {
             ...c,
             lastMessage,

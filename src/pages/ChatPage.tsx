@@ -10,6 +10,10 @@ import { useChatListStore } from "@/store/chatList.store";
 import { useChatStore } from "@/store/chat.store";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { socket } from "@/socket/socket";
+import { UserInfoModal } from "@/components/chat/UserInfoModal";
+import { ForwardModal } from "@/components/chat/ForwardModal";
+import { useAuthStore } from "@/store/auth.store";
+import { GroupInfoModal } from "@/components/chat/GroupInfoModal";
 
 const ChatPage = () => {
   const { chats, loadChats } = useChatListStore();
@@ -20,6 +24,9 @@ const ChatPage = () => {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const prevChatIdRef = useRef<string | null>(null);
+  const [showUserInfo, setShowUserInfo] = useState(false);
+  const [forwardMsg, setForwardMsg] = useState<any | null>(null);
+  const [replyTo, setReplyTo] = useState<any | null>(null);
 
   useEffect(() => {
     loadChats();
@@ -62,7 +69,9 @@ const ChatPage = () => {
     // mark read
     useChatListStore.getState().markChatRead(chatId);
 
-  }, [currentChat?._id]);   // 👈 important change
+  }, [currentChat?._id]);  // 👈 important change
+
+  console.log("Current Chat:", currentChat);
 
   return (
     <AppLayout>
@@ -76,13 +85,33 @@ const ChatPage = () => {
         <div className="flex-1 flex flex-col bg-background">
           {currentChat ? (
             <>
-              <ChatHeader chat={currentChat} />
-              <div className="flex-1 overflow-y-auto scrollbar-thin px-4 py-3 space-y-0.5">
-                {messages.map(msg => (
-                  <ChatMessage key={msg.id} message={msg} />
-                ))}
-              </div>
+              <ChatHeader chat={currentChat} onViewProfile={() => setShowUserInfo(true)} />
+              <ChatMessage />
               <MessageInput />
+              {currentChat.type === 'private' && (
+                <UserInfoModal
+                  user={currentChat.members.find((m: any) => String(m._id) !== String(useAuthStore.getState().user?.id))}
+                  open={showUserInfo}
+                  onClose={() => setShowUserInfo(false)}
+                />
+              )}
+
+              {
+                currentChat.type === 'group' && (
+                  <GroupInfoModal
+                    open={showUserInfo}
+                    // groupName={currentChat.name}
+                    onClose={() => setShowUserInfo(false)}
+                    // members={currentChat.members}
+                    chat={currentChat}
+                  />
+                )
+              }
+              <ForwardModal
+                open={!!forwardMsg}
+                onClose={() => setForwardMsg(null)}
+                messageText={forwardMsg?.text}
+              />
             </>
           ) : (
             <div className="flex-1 flex items-center justify-center text-center">

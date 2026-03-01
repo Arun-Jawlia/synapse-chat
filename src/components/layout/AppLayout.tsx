@@ -1,19 +1,19 @@
 import { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { MessageCircle, Search, Users, UsersRound, Bell, LogOut } from "lucide-react";
+import { MessageCircle, Search, Users, UserCheck, UserPlus, Bell, LogOut, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth.store";
 import { authApi } from "@/api/auth.api";
 import { socket } from "@/socket/socket";
 
 const navItems = [
-  { icon: MessageCircle, label: "Chat", path: "/chat" },
-  { icon: Search, label: "Search", path: "/search" },
-  { icon: Users, label: "Friends", path: "/friends" },
-  { icon: Users, label: "Requests", path: "/friends/requests" },
-  { icon: UsersRound, label: "Groups", path: "/groups" },
-  { icon: Bell, label: "Alerts", path: "/notifications" },
-  { icon: Bell, label: "Profile", path: "/profile" },
+  { icon: MessageCircle, label: "Chat", path: "/chat" },          // conversations
+  { icon: Search, label: "Search", path: "/search" },              // discover people
+  { icon: UserCheck, label: "Friends", path: "/friends" },         // existing connections
+  { icon: UserPlus, label: "Requests", path: "/friends/requests" },// incoming invites
+  { icon: Users, label: "Groups", path: "/groups" },               // communities
+  { icon: Bell, label: "Alerts", path: "/notifications" },         // activity updates
+  { icon: User, label: "Profile", path: "/profile" },              // self
 ];
 
 export const AppLayout = ({ children }: { children: ReactNode }) => {

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuthStore } from "@/store/auth.store";
 import { authApi } from "@/api/auth.api";
+import { toast } from "sonner";
 
 const AuthPage = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -34,7 +35,6 @@ const AuthPage = () => {
   };
 
   /* ---------- Validation ---------- */
-console.log("isAuthenticated:", isAuthenticated, "authChecked:", authChecked);
   useEffect(() => {
     if (authChecked && isAuthenticated) {
       nav("/chat");
@@ -93,9 +93,11 @@ console.log("isAuthenticated:", isAuthenticated, "authChecked:", authChecked);
         });
 
       setUser(data.user);
+      toast.success(isLogin ? "Logged in successfully" : "Account created successfully");
       nav("/chat");
     } catch (err: any) {
       setError(err?.response?.data?.message || "Auth failed");
+      toast.error(err?.response?.data?.message || "Auth failed");
     } finally {
       setLoading(false);
     }

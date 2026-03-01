@@ -1,30 +1,60 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Check, CheckCheck, MessageCircle, UserPlus, Users, Heart } from "lucide-react";
-import { mockNotifications } from "@/data/mockData";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { notificationsApi } from "@/api/notifications.api";
+import { socket } from "@/socket/socket";
 
 const iconMap = {
-  message: MessageCircle,
+  new_message: MessageCircle,
   friend_request: UserPlus,
   group_invite: Users,
   reaction: Heart,
 };
 
 const NotificationsPage = () => {
-  const [notifications, setNotifications] = useState(mockNotifications);
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
 
-  const markRead = (id: string) => {
-    setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+  const loadNotifications = async () => {
+    setLoading(true);
+    try {
+      const data = await notificationsApi.list();
+      setNotifications(data.notifications);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const markAllRead = () => {
-    setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+  useEffect(() => {
+    loadNotifications();
+
+    socket.on("notification:new", ({ notification }) => {
+      setNotifications(prev => [notification, ...prev]);
+    });
+
+    return () => {
+      socket.off("notification:new");
+    };
+  }, []);
+
+  const markRead = async (id: string) => {
+    await notificationsApi.markRead(id);
+    setNotifications(prev =>
+      prev.map(n => n._id === id ? { ...n, isRead: true } : n)
+    );
   };
 
-  const unreadCount = notifications.filter(n => !n.read).length;
+  const markAllRead = async () => {
+    await notificationsApi.markAllRead();
+    setNotifications(prev =>
+      prev.map(n => ({ ...n, isRead: true }))
+    );
+  };
+
+  const unreadCount = notifications.filter(n => !n.isRead).length;
 
   return (
     <AppLayout>
@@ -48,7 +78,7 @@ const NotificationsPage = () => {
             const Icon = iconMap[notif.type];
             return (
               <motion.div
-                key={notif.id}
+                key={notif._id}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.05 }}
@@ -58,7 +88,7 @@ const NotificationsPage = () => {
                 )}
               >
                 <div className="relative shrink-0">
-                  <img src={notif.avatar} alt="" className="h-10 w-10 rounded-full object-cover" />
+                  <img src={notif.userId.avatar?.url} alt="" className="h-10 w-10 rounded-full object-cover" />
                   <div className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center">
                     <Icon className="h-3 w-3 text-primary" />
                   </div>
@@ -66,13 +96,15 @@ const NotificationsPage = () => {
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-foreground">
                     <span className="font-semibold">{notif.title}</span>{" "}
-                    <span className="text-muted-foreground">{notif.description}</span>
+                    <span className="text-muted-foreground">{notif.body}</span>
                   </p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{notif.time}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {new Date(notif.createdAt).toLocaleString()}
+                  </p>
                 </div>
-                {!notif.read && (
+                {!notif.isRead && (
                   <button
-                    onClick={() => markRead(notif.id)}
+                    onClick={() => markRead(notif._id)}
                     className="shrink-0 h-8 w-8 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
                     title="Mark as read"
                   >

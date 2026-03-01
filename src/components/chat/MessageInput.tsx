@@ -1,36 +1,203 @@
-import { useState } from "react";
-import { Image, Mic, Send, Smile, Video } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Paperclip, Send, Smile} from "lucide-react";
+import { useChatStore } from "@/store/chat.store";
+import { socket } from "@/socket/socket";
+import { uploadsApi } from "@/api/uploads.api";
+import { VoiceRecorder } from "./VoiceRecorder";
+import { MediaPreview } from "./MediaPreview";
+
 
 export const MessageInput = () => {
   const [text, setText] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const { sendMessage, currentChat, sendAiMessage } = useChatStore();
+  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const isTypingRef = useRef(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [fileType, setFileType] = useState<"image" | "video" | "audio" | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
+
+  const chatId = currentChat?._id;
+  const isAiChat = currentChat?.type === "ai"
+
+  const startTyping = () => {
+    if (!chatId || isTypingRef.current || currentChat?.type === "ai") return;
+    isTypingRef.current = true;
+    socket.emit("typing:start", { chatId });
+  };
+
+  const stopTyping = () => {
+    if (!chatId || !isTypingRef.current) return;
+    isTypingRef.current = false;
+    socket.emit("typing:stop", { chatId });
+  };
+
+  const handleTextChange = (value: string) => {
+    setText(value);
+
+    if (!value.trim()) {
+      stopTyping();
+      return;
+    }
+
+    startTyping();
+
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+    }
+
+    typingTimeoutRef.current = setTimeout(stopTyping, 1200);
+  };
+
+  const handleFileSelect = (f: File) => {
+    if (preview) URL.revokeObjectURL(preview);
+
+    const url = URL.createObjectURL(f);
+
+    let type: "image" | "video" | "audio" | null = null;
+
+    if (f.type.startsWith("image")) type = "image";
+    else if (f.type.startsWith("video")) type = "video";
+    else if (f.type.startsWith("audio")) type = "audio";
+
+    setFile(f);
+    setPreview(url);
+    setFileType(type);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+  const removeFile = () => {
+    setFile(null);
+    setPreview(null);
+    setFileType(null);
+    setProgress(0);
+  };
+
+
+  const handleSend = async () => {
+    if (!chatId) return;
+    if (!text.trim() && !file) return;
+    if (isAiChat) {
+      if (!text.trim()) return;
+      await sendAiMessage(text.trim());
+      setText("");
+      return;
+    }
+    stopTyping();
+
+    try {
+      // IMAGE MESSAGE
+      if (file) {
+        setUploading(true);
+
+        await uploadsApi.sendMessageMedia(
+          {
+            chatId,
+            file,
+            caption: text.trim() || undefined,
+          },
+          setProgress,
+        );
+
+      }
+      // TEXT MESSAGE
+      else {
+        sendMessage(text.trim());
+      }
+
+      // reset UI
+      setText("");
+      removeFile();
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  /* ------------------ CLEANUP ------------------ */
+
+  useEffect(() => {
+    return () => {
+      stopTyping();
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+      }
+    };
+  }, [chatId]);
+
 
   return (
     <div className="p-3 border-t border-border bg-card">
+      {preview && file && (
+        <div className="mb-2 relative w-fit max-w-[220px]">
+          <MediaPreview file={file} preview={preview} fileType={fileType!} />
+
+          <button
+            onClick={removeFile}
+            className="absolute -top-2 -right-2 bg-black text-white text-xs rounded-full w-5 h-5"
+          >
+            ✕
+          </button>
+
+          {uploading && (
+            <div className="mt-1 text-xs text-gray-500">
+              Uploading… {progress}%
+            </div>
+          )}
+        </div>
+      )}
       <div className="flex items-end gap-2">
         <div className="flex items-center gap-0.5">
-          <button className="h-9 w-9 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">
-            <Image className="h-5 w-5" />
-          </button>
-          <button className="h-9 w-9 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">
+          <div>
+
+            <button onClick={() => fileInputRef.current?.click()} disabled={uploading || isAiChat} className="h-9 w-9 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">
+              <Paperclip className="h-5 w-5" />
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,video/*,audio/*"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleFileSelect(f);
+              }}
+            />
+          </div>
+          {/* <button
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading || isAiChat}
+            className="h-9 w-9 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+          >
             <Video className="h-5 w-5" />
-          </button>
-          <button className="h-9 w-9 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">
-            <Mic className="h-5 w-5" />
-          </button>
+          </button> */}
+          <VoiceRecorder
+            onRecorded={(file) => handleFileSelect(file)}
+          />
         </div>
         <div className="flex-1 relative">
           <textarea
             value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Type a message..."
+            onChange={(e) => handleTextChange(e.target.value)}
+            placeholder={isAiChat ? "Ask AI something…" : "Type a message"}
             rows={1}
             className="w-full resize-none bg-muted rounded-xl px-4 py-2.5 pr-10 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-2 focus:ring-primary/30 transition-all"
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
-                setText("");
+                if (!uploading) handleSend();
               }
             }}
+            disabled={uploading}
           />
           <button className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
             <Smile className="h-5 w-5" />
@@ -38,7 +205,8 @@ export const MessageInput = () => {
         </div>
         <button
           className="h-10 w-10 flex items-center justify-center rounded-xl bg-primary text-primary-foreground hover:opacity-90 transition-opacity shrink-0"
-          onClick={() => setText("")}
+          onClick={handleSend}
+          disabled={uploading || (!text.trim() && !file)}
         >
           <Send className="h-4.5 w-4.5" />
         </button>
