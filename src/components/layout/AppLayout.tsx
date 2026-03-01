@@ -13,6 +13,7 @@ const navItems = [
   { icon: Users, label: "Requests", path: "/friends/requests" },
   { icon: UsersRound, label: "Groups", path: "/groups" },
   { icon: Bell, label: "Alerts", path: "/notifications" },
+  { icon: Bell, label: "Profile", path: "/profile" },
 ];
 
 export const AppLayout = ({ children }: { children: ReactNode }) => {

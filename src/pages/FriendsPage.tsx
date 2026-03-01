@@ -34,7 +34,7 @@ const FriendsPage = () => {
   const openChat = async (friendId: string) => {
     try {
       const data = await chatsApi.getPrivateChatId(friendId);
-      navigate("/?open=" + data.chatId);
+      navigate("/chat?open=" + data.chatId);
     } catch (err: any) {
       toast.error("Unable to open chat");
     }

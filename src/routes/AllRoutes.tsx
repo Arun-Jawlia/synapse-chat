@@ -8,6 +8,7 @@ import GroupsPage from "../pages/GroupsPage";
 import NotificationsPage from "../pages/NotificationsPage";
 import NotFound from "../pages/NotFound";
 import FriendRequestsPage from "@/pages/FriendRequest";
+import ProfilePage from "@/pages/ProfilePage";
 
 
 export const AllRoutes = () => {
@@ -64,6 +65,14 @@ export const AllRoutes = () => {
         element={
           <ProtectedRoute>
             <NotificationsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/profile"
+        element={
+          <ProtectedRoute>
+            <ProfilePage />
           </ProtectedRoute>
         }
       />
