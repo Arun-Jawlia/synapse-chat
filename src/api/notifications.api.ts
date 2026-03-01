@@ -10,4 +10,8 @@ export const notificationsApi = {
     const res = await api.post("/notifications/read-all");
     return res.data;
   },
+  markRead: async (id: string) => {
+    const res = await api.post(`/notifications/read/${id}`);
+    return res.data;
+  },
 };

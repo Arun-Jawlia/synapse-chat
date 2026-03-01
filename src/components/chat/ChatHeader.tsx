@@ -8,13 +8,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuthStore } from "@/store/auth.store";
 import { usePresenceStore } from "@/store/presence.store";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 interface ChatHeaderProps {
   chat: any;
+  onViewProfile?: () => void;
 }
 
-export const ChatHeader = ({ chat }: ChatHeaderProps) => {
+export const ChatHeader = ({ chat, onViewProfile }: ChatHeaderProps) => {
   const me = useAuthStore((s) => s.user);
   const onlineUsers = usePresenceStore((s) => s.onlineUsers);
 
@@ -49,7 +50,7 @@ export const ChatHeader = ({ chat }: ChatHeaderProps) => {
 
   return (
     <div className="h-16 px-4 flex items-center justify-between border-b border-border bg-card">
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 cursor-pointer" onClick={onViewProfile}>
         <UserAvatar src={chat.avatar?.url} name={title} status={isOnline ? "online" : "offline"} size="md" />
         <div>
           <h3 className="font-semibold text-sm text-foreground">{title}</h3>
@@ -72,9 +73,9 @@ export const ChatHeader = ({ chat }: ChatHeaderProps) => {
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem>View Profile</DropdownMenuItem>
-            <DropdownMenuItem>Mute Notifications</DropdownMenuItem>
-            <DropdownMenuItem className="text-destructive">Unfriend</DropdownMenuItem>
+            <DropdownMenuItem onClick={onViewProfile}>View Profile</DropdownMenuItem>
+            {/* <DropdownMenuItem>Mute Notifications</DropdownMenuItem> */}
+            {/* <DropdownMenuItem className="text-destructive">Unfriend</DropdownMenuItem> */}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

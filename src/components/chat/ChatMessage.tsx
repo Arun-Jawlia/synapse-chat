@@ -1,206 +1,60 @@
-import { useEffect, useRef, useState } from "react";
-import { Check, CheckCheck, CornerUpRight, Edit3, Reply, Smile, Trash2 } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Message } from "@/data/mockData";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { useAuthStore } from "@/store/auth.store";
+
 import { useChatStore } from "@/store/chat.store";
-
-interface ChatMessageProps {
-  message: Message;
-}
-
-const emojiList = ["❤️", "😂", "😮", "😢", "👍", "🔥"];
-
-export const ChatMessage = ({ message }: ChatMessageProps) => {
-  const { user } = useAuthStore()
-  const isAI = message.senderId === null;
-  const [isEditing, setIsEditing] = useState(false);
-  const [editText, setEditText] = useState(message.text || "");
-  const editInputRef = useRef<HTMLInputElement | null>(null);
-
-  const isThinking = message?.isThinking;
-  const isDeleted = message?.isDeletedForEveryone;
-
-  const senderId =
-    typeof message.senderId === "object"
-      ? message.senderId?._id
-      : message.senderId;
-
-  const isMine = !isAI && String(senderId) === String(user?.id);
-  const [showReactions, setShowReactions] = useState(false);
-  const [reactions, setReactions] = useState(message.reactions || []);
+import { MessageItem } from "./MessageItem";
+import { useEffect, useRef } from "react";
+import { useChatListStore } from "@/store/chatList.store";
+import TypingIndicator from "./TypingIndicator";
 
 
-  const {
-    editMessage,
-    deleteForEveryone,
-    deleteForMe,
-    reactToMessage,
-    starMessage,
-    unstarMessage,
-    setReplyTo,
-  } = useChatStore();
-
-  const addReaction = (emoji: string) => {
-    reactToMessage(message._id, emoji)
-    setShowReactions(false);
-  };
-
-  const statusIcon = message.status === "seen" ? (
-    <CheckCheck className="h-3.5 w-3.5 text-primary" />
-  ) : message.status === "delivered" ? (
-    <CheckCheck className="h-3.5 w-3.5 text-muted-foreground" />
-  ) : (
-    <Check className="h-3.5 w-3.5 text-muted-foreground" />
-  );
+export const ChatMessage = () => {
+  const { messages, typingUsers, currentChat } = useChatStore();
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const shouldAutoScrollRef = useRef(true);
+  const SCROLL_THRESHOLD = 120;
 
   useEffect(() => {
-    if (isEditing) {
-      setEditText(message.text || "");
-      setTimeout(() => editInputRef.current?.focus(), 0);
+    const el = scrollRef.current;
+    if (!el) return;
+
+    const onScroll = () => {
+      const distanceFromBottom =
+        el.scrollHeight - el.scrollTop - el.clientHeight;
+
+      shouldAutoScrollRef.current =
+        distanceFromBottom < SCROLL_THRESHOLD;
+    };
+
+    el.addEventListener("scroll", onScroll);
+    return () => el.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (shouldAutoScrollRef.current) {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
     }
-  }, [isEditing, message.text]);
+  }, [messages.length, typingUsers.length]);
 
-  const handleReply = () => setReplyTo(message);
+  useEffect(() => {
+    shouldAutoScrollRef.current = true;
 
-  const handleEdit = () => {
-    const trimmed = editText.trim();
-    if (!trimmed || trimmed === message.text) {
-      setIsEditing(false);
-      return;
+    setTimeout(() => {
+      bottomRef.current?.scrollIntoView({ behavior: "auto" });
+    }, 50);
+  }, [currentChat?._id]);
+
+  useEffect(() => {
+    if (!currentChat || messages.length === 0) return;
+
+    if (shouldAutoScrollRef.current) {
+      useChatListStore.getState().markChatRead(currentChat._id);
     }
-    editMessage(message._id, trimmed);
-    setIsEditing(false);
-  };
-
-  const handleDeleteMe = () => deleteForMe(message._id);
-  const handleDeleteAll = () => deleteForEveryone(message._id);
-
-  if (isDeleted) {
-    return (
-      <div className={cn("flex mb-1", isMine ? "justify-end" : "justify-start")}>
-        <div className="px-3 py-2 text-xs italic bg-muted rounded-lg text-muted-foreground">
-          This message was deleted
-        </div>
-      </div>
-    );
-  }
+  }, [messages.length, currentChat]);
 
   return (
-    <div className={cn("flex group mb-1", isMine ? "justify-end" : "justify-start")}>
-      <div className="relative max-w-[75%]">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <div
-              className={cn(
-                "px-3.5 py-2 rounded-2xl text-sm cursor-pointer transition-shadow hover:shadow-md",
-                isMine
-                  ? "bg-chat-sent text-chat-sent-fg rounded-br-md"
-                  : "bg-chat-received text-chat-received-fg rounded-bl-md"
-              )}
-            >
-              {message.type === "image" && message.mediaUrl && (
-                <img src={message.mediaUrl} alt="shared" className="rounded-xl mb-1.5 max-w-[260px] w-full object-cover" />
-              )}
-              {message.type === "audio" && (
-                <div className={cn("flex items-center gap-2 py-1", isMine ? "text-chat-sent-fg" : "text-chat-received-fg")}>
-                  <span className="text-xs">🎵 Voice message</span>
-                  <div className="h-1 flex-1 rounded-full bg-current opacity-30" />
-                </div>
-              )}
-              {message.type === "video" && (
-                <div className="bg-foreground/10 rounded-xl p-4 mb-1.5 text-center">
-                  <span className="text-xs">🎬 Video</span>
-                </div>
-              )}
-              {message.replyTo?.text && (
-                <div className="border-l-4 border-muted pl-2 mb-2 text-xs text-muted-foreground">
-                  {message.replyTo.text}
-                </div>
-              )}
-              {isThinking ? (
-                <p className="italic text-purple-500">🤖 Thinking...</p>
-              ) : isEditing ? (
-                <input
-                  ref={editInputRef}
-                  value={editText}
-                  onChange={(e) => setEditText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleEdit();
-                    if (e.key === "Escape") setIsEditing(false);
-                  }}
-                  className="border rounded px-2 py-1 text-sm w-full"
-                />
-              ) : (
-                message.text && <p className="leading-relaxed">{message.text}</p>
-              )}
-              <div className={cn("flex items-center gap-1 mt-1", isMine ? "justify-end" : "justify-start")}>
-                <span className={cn("text-[10px]", isMine ? "text-chat-sent-fg/60" : "text-muted-foreground")}>
-                  {message.timestamp}
-                </span>
-                {message.isEdited && (
-                  <span className={cn("text-[10px]", isMine ? "text-chat-sent-fg/60" : "text-muted-foreground")}>· edited</span>
-                )}
-                {isMine && statusIcon}
-              </div>
-            </div>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent side={isMine ? "left" : "right"} align="start">
-            <DropdownMenuItem onClick={() => setShowReactions(true)}>
-              <Smile className="h-4 w-4 mr-2" /> React
-            </DropdownMenuItem>
-
-            <DropdownMenuItem onClick={handleReply}>
-              <Reply className="h-4 w-4 mr-2" /> Reply
-            </DropdownMenuItem>
-
-            {isMine && (
-              <DropdownMenuItem onClick={() => setIsEditing(true)}>
-                <Edit3 className="h-4 w-4 mr-2" /> Edit
-              </DropdownMenuItem>
-            )}
-
-            <DropdownMenuItem onClick={handleDeleteMe}>
-              <Trash2 className="h-4 w-4 mr-2" /> Delete for me
-            </DropdownMenuItem>
-
-            {isMine && (
-              <DropdownMenuItem className="text-destructive" onClick={handleDeleteAll}>
-                <Trash2 className="h-4 w-4 mr-2" /> Delete for everyone
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        {reactions.length > 0 && (
-          <div className={cn("flex gap-0.5 mt-0.5", isMine ? "justify-end" : "justify-start")}>
-            {reactions.map((r, i) => (
-              <span key={i} className="bg-card border border-border rounded-full px-1.5 py-0.5 text-xs shadow-sm">
-                {r.emoji}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {showReactions && (
-          <div className={cn(
-            "absolute -top-10 bg-card border border-border rounded-full px-2 py-1 flex gap-1 shadow-lg z-10",
-            isMine ? "right-0" : "left-0"
-          )}>
-            {emojiList.map(e => (
-              <button key={e} onClick={() => addReaction(e)} className="hover:scale-125 transition-transform text-base">
-                {e}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
+    <div ref={scrollRef} className="flex-1 overflow-y-auto scrollbar-thin px-4 py-3 pb-7 space-y-0.5">
+      {messages.length > 0 && messages.map((message) => <MessageItem key={message._id} message={message} />)}
+      {typingUsers.length > 0 && <TypingIndicator />}
+      <div ref={bottomRef} />
+    </div>)
 };

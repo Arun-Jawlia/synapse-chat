@@ -7,20 +7,6 @@ import { motion } from "framer-motion";
 import { useAuthStore } from "@/store/auth.store";
 import { authApi } from "@/api/auth.api";
 
-const profileData = {
-    id: "me",
-    name: "Alex Johnson",
-    avatar: "https://i.pravatar.cc/150?img=68",
-    status: "online" as const,
-    bio: "Full-stack developer & coffee enthusiast ☕",
-    email: "alex@example.com",
-    phone: "+1 (555) 123-4567",
-    location: "San Francisco, CA",
-    joinedDate: "March 2024",
-    friendsCount: 42,
-    groupsCount: 8,
-};
-
 const ProfilePage = () => {
     const [isEditing, setIsEditing] = useState(false);
     const { user, updateUser } = useAuthStore();
