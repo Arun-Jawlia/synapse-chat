@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, CheckCheck, CornerUpRight, Edit3, Reply, Smile, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Message } from "@/data/mockData";
@@ -8,6 +8,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useAuthStore } from "@/store/auth.store";
+import { useChatStore } from "@/store/chat.store";
 
 interface ChatMessageProps {
   message: Message;
@@ -16,12 +18,37 @@ interface ChatMessageProps {
 const emojiList = ["❤️", "😂", "😮", "😢", "👍", "🔥"];
 
 export const ChatMessage = ({ message }: ChatMessageProps) => {
-  const isMine = message.senderId === "me";
+  const { user } = useAuthStore()
+  const isAI = message.senderId === null;
+  const [isEditing, setIsEditing] = useState(false);
+  const [editText, setEditText] = useState(message.text || "");
+  const editInputRef = useRef<HTMLInputElement | null>(null);
+
+  const isThinking = message?.isThinking;
+  const isDeleted = message?.isDeletedForEveryone;
+
+  const senderId =
+    typeof message.senderId === "object"
+      ? message.senderId?._id
+      : message.senderId;
+
+  const isMine = !isAI && String(senderId) === String(user?.id);
   const [showReactions, setShowReactions] = useState(false);
   const [reactions, setReactions] = useState(message.reactions || []);
 
+
+  const {
+    editMessage,
+    deleteForEveryone,
+    deleteForMe,
+    reactToMessage,
+    starMessage,
+    unstarMessage,
+    setReplyTo,
+  } = useChatStore();
+
   const addReaction = (emoji: string) => {
-    setReactions(prev => [...prev.filter(r => r.userId !== "me"), { emoji, userId: "me" }]);
+    reactToMessage(message._id, emoji)
     setShowReactions(false);
   };
 
@@ -32,6 +59,38 @@ export const ChatMessage = ({ message }: ChatMessageProps) => {
   ) : (
     <Check className="h-3.5 w-3.5 text-muted-foreground" />
   );
+
+  useEffect(() => {
+    if (isEditing) {
+      setEditText(message.text || "");
+      setTimeout(() => editInputRef.current?.focus(), 0);
+    }
+  }, [isEditing, message.text]);
+
+  const handleReply = () => setReplyTo(message);
+
+  const handleEdit = () => {
+    const trimmed = editText.trim();
+    if (!trimmed || trimmed === message.text) {
+      setIsEditing(false);
+      return;
+    }
+    editMessage(message._id, trimmed);
+    setIsEditing(false);
+  };
+
+  const handleDeleteMe = () => deleteForMe(message._id);
+  const handleDeleteAll = () => deleteForEveryone(message._id);
+
+  if (isDeleted) {
+    return (
+      <div className={cn("flex mb-1", isMine ? "justify-end" : "justify-start")}>
+        <div className="px-3 py-2 text-xs italic bg-muted rounded-lg text-muted-foreground">
+          This message was deleted
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={cn("flex group mb-1", isMine ? "justify-end" : "justify-start")}>
@@ -60,7 +119,27 @@ export const ChatMessage = ({ message }: ChatMessageProps) => {
                   <span className="text-xs">🎬 Video</span>
                 </div>
               )}
-              {message.text && <p className="leading-relaxed">{message.text}</p>}
+              {message.replyTo?.text && (
+                <div className="border-l-4 border-muted pl-2 mb-2 text-xs text-muted-foreground">
+                  {message.replyTo.text}
+                </div>
+              )}
+              {isThinking ? (
+                <p className="italic text-purple-500">🤖 Thinking...</p>
+              ) : isEditing ? (
+                <input
+                  ref={editInputRef}
+                  value={editText}
+                  onChange={(e) => setEditText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") handleEdit();
+                    if (e.key === "Escape") setIsEditing(false);
+                  }}
+                  className="border rounded px-2 py-1 text-sm w-full"
+                />
+              ) : (
+                message.text && <p className="leading-relaxed">{message.text}</p>
+              )}
               <div className={cn("flex items-center gap-1 mt-1", isMine ? "justify-end" : "justify-start")}>
                 <span className={cn("text-[10px]", isMine ? "text-chat-sent-fg/60" : "text-muted-foreground")}>
                   {message.timestamp}
@@ -76,12 +155,23 @@ export const ChatMessage = ({ message }: ChatMessageProps) => {
             <DropdownMenuItem onClick={() => setShowReactions(true)}>
               <Smile className="h-4 w-4 mr-2" /> React
             </DropdownMenuItem>
-            <DropdownMenuItem><Reply className="h-4 w-4 mr-2" /> Reply</DropdownMenuItem>
-            <DropdownMenuItem><CornerUpRight className="h-4 w-4 mr-2" /> Forward</DropdownMenuItem>
-            {isMine && <DropdownMenuItem><Edit3 className="h-4 w-4 mr-2" /> Edit</DropdownMenuItem>}
-            <DropdownMenuItem><Trash2 className="h-4 w-4 mr-2" /> Delete for me</DropdownMenuItem>
+
+            <DropdownMenuItem onClick={handleReply}>
+              <Reply className="h-4 w-4 mr-2" /> Reply
+            </DropdownMenuItem>
+
             {isMine && (
-              <DropdownMenuItem className="text-destructive">
+              <DropdownMenuItem onClick={() => setIsEditing(true)}>
+                <Edit3 className="h-4 w-4 mr-2" /> Edit
+              </DropdownMenuItem>
+            )}
+
+            <DropdownMenuItem onClick={handleDeleteMe}>
+              <Trash2 className="h-4 w-4 mr-2" /> Delete for me
+            </DropdownMenuItem>
+
+            {isMine && (
+              <DropdownMenuItem className="text-destructive" onClick={handleDeleteAll}>
                 <Trash2 className="h-4 w-4 mr-2" /> Delete for everyone
               </DropdownMenuItem>
             )}
