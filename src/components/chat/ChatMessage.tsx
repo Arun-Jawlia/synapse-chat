@@ -1,9 +1,10 @@
 
 import { useChatStore } from "@/store/chat.store";
 import { MessageItem } from "./MessageItem";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useChatListStore } from "@/store/chatList.store";
 import TypingIndicator from "./TypingIndicator";
+import { decryptMessage } from "@/lib/e2ee/decrypt";
 
 
 export const ChatMessage = () => {
@@ -12,6 +13,8 @@ export const ChatMessage = () => {
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const shouldAutoScrollRef = useRef(true);
   const SCROLL_THRESHOLD = 120;
+  const { sessionKeys } = useChatStore();
+  const [decryptedMessages, setDecryptedMessages] = useState<any[]>([]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -51,9 +54,54 @@ export const ChatMessage = () => {
     }
   }, [messages.length, currentChat]);
 
+  useEffect(() => {
+    const decryptAll = async () => {
+      if (!currentChat) return;
+
+      const key = sessionKeys[currentChat._id];
+      if (!key) return;
+      const decrypted = await Promise.all(
+        messages.map(async (msg) => {
+          if (!msg.ciphertext || !msg.iv) return msg;
+
+          try {
+            const text = await decryptMessage(
+              key,
+              msg.ciphertext,
+              msg.iv
+            );
+
+            return {
+              ...msg,
+              text
+            };
+          } catch {
+            return {
+              ...msg,
+              text: "🔒 Unable to decrypt"
+            };
+          }
+        })
+      );
+
+      setDecryptedMessages(decrypted);
+    };
+
+    decryptAll();
+  }, [messages, currentChat?._id, sessionKeys]);
+
   return (
     <div ref={scrollRef} className="flex-1 overflow-y-auto scrollbar-thin px-4 py-3 pb-7 space-y-0.5">
-      {messages.length > 0 && messages.map((message) => <MessageItem key={message._id} message={message} />)}
+      {/* {(currentChat && sessionKeys[currentChat._id]
+        ? decryptedMessages
+        : messages
+      ).map((message) => (
+        <MessageItem key={message._id} message={message} />
+      ))} */}
+      {decryptedMessages.length > 0 && decryptedMessages.map((message) => (
+        <MessageItem key={message._id} message={message} />
+      ))}
+
       {typingUsers.length > 0 && <TypingIndicator />}
       <div ref={bottomRef} />
     </div>)

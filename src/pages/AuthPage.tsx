@@ -8,6 +8,18 @@ import { Label } from "@/components/ui/label";
 import { useAuthStore } from "@/store/auth.store";
 import { authApi } from "@/api/auth.api";
 import { toast } from "sonner";
+import { exportPublicKey, generateIdentityKeyPair } from "@/lib/e2ee/identity";
+import { savePrivateKey } from "@/lib/e2ee/keyStorage";
+
+const generatePublicKey = async () => {
+  const keyPair = await generateIdentityKeyPair();
+  await savePrivateKey(keyPair.privateKey);
+  const public_Key = await exportPublicKey(keyPair.publicKey);
+  return public_Key;
+};
+
+
+
 
 const AuthPage = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -90,13 +102,13 @@ const AuthPage = () => {
           username: form.username.trim(),
           email: form.email.trim(),
           password: form.password,
+          publicKey: await generatePublicKey()
         });
 
       setUser(data.user);
       toast.success(isLogin ? "Logged in successfully" : "Account created successfully");
       nav("/chat");
     } catch (err: any) {
-      setError(err?.response?.data?.message || "Auth failed");
       toast.error(err?.response?.data?.message || "Auth failed");
     } finally {
       setLoading(false);

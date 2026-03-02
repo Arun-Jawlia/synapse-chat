@@ -14,6 +14,9 @@ import { UserInfoModal } from "@/components/chat/UserInfoModal";
 import { ForwardModal } from "@/components/chat/ForwardModal";
 import { useAuthStore } from "@/store/auth.store";
 import { GroupInfoModal } from "@/components/chat/GroupInfoModal";
+import { deriveSessionKey } from "@/lib/e2ee/session";
+import { loadPrivateKey } from "@/lib/e2ee/keyStorage";
+import { importPublicKey } from "@/lib/e2ee/identity";
 
 const ChatPage = () => {
   const { chats, loadChats } = useChatListStore();
@@ -27,6 +30,7 @@ const ChatPage = () => {
   const [showUserInfo, setShowUserInfo] = useState(false);
   const [forwardMsg, setForwardMsg] = useState<any | null>(null);
   const [replyTo, setReplyTo] = useState<any | null>(null);
+  const { user } = useAuthStore();
 
   useEffect(() => {
     loadChats();
@@ -71,6 +75,32 @@ const ChatPage = () => {
 
   }, [currentChat?._id]);  // 👈 important change
 
+  useEffect(() => {
+    const setupSessionKey = async () => {
+      if (!currentChat) return;
+      if (currentChat.type !== "private") return;
+
+      const myPrivateKey = await loadPrivateKey();
+      if (!myPrivateKey) return;
+
+      const otherUser = currentChat.members.find(
+        (m: any) => String(m._id) !== String(user?.id)
+      );
+
+      if (!otherUser?.publicKey) return;
+
+      const theirPublicKey = await importPublicKey(otherUser.publicKey);
+
+      const sessionKey = await deriveSessionKey(
+        myPrivateKey,
+        theirPublicKey,
+      )
+
+      useChatStore.getState().setSessionKey(currentChat._id, sessionKey);
+    };
+
+    setupSessionKey();
+  }, [currentChat?._id]);
 
   return (
     <AppLayout>

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Paperclip, Send, Smile} from "lucide-react";
+import { Paperclip, Send, Smile } from "lucide-react";
 import { useChatStore } from "@/store/chat.store";
 import { socket } from "@/socket/socket";
 import { uploadsApi } from "@/api/uploads.api";
 import { VoiceRecorder } from "./VoiceRecorder";
 import { MediaPreview } from "./MediaPreview";
-
+import { encryptMessage } from "@/lib/e2ee/encrypt";
 
 export const MessageInput = () => {
   const [text, setText] = useState("");

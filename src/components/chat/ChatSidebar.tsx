@@ -19,7 +19,6 @@ export const ChatSidebar = ({ chats = [], activeChat, onSelectChat }: ChatSideba
   const user = useAuthStore(s => s.user);
   const { loadChats } = useChatListStore();
   const presence = usePresenceStore(s => s.users) || {};
-  console.log("Presence data in ChatSidebar:", presence);
 
   /* ---------- CHAT META ---------- */
   const getChatMeta = (chat: any) => {

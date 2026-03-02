@@ -11,7 +11,7 @@ const ImageMedia = ({ mediaUrl }: { mediaUrl: string }) => (
     <img
         src={mediaUrl}
         loading="lazy"
-        className="rounded-xl mb-1.5 max-w-[260px] w-full object-cover cursor-pointer hover:opacity-90 transition"
+        className="rounded-xl mb-1.5 max-w-[180px] w-full object-cover cursor-pointer hover:opacity-90 transition"
     />
 );
 
@@ -43,7 +43,7 @@ const VideoMedia = ({ mediaUrl }: { mediaUrl: string }) => {
                 loop
                 playsInline
                 preload="metadata"
-                className="rounded-xl mb-1.5 max-w-[260px] w-full"
+                className="rounded-xl mb-1.5 max-w-[180px] w-full"
             />
 
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/30 rounded-xl">

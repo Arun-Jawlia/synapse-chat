@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuthStore } from "@/store/auth.store";
 import { useChatStore } from "@/store/chat.store";
-import { MediaMessage, OptimizedMedia } from "./MediaMessage";
+import { OptimizedMedia } from "./MediaMessage";
 
 interface MessageProps {
     message: Message;
@@ -92,6 +92,8 @@ export const MessageItem = ({ message, key }: MessageProps) => {
         );
     }
 
+    console.log(message.createdAt)
+
     return (
         <div className={cn("flex group mb-1", isMine ? "justify-end" : "justify-start")}>
             <div className="relative max-w-[75%]">
@@ -130,7 +132,10 @@ export const MessageItem = ({ message, key }: MessageProps) => {
                             )}
                             <div className={cn("flex items-center gap-1 mt-1", isMine ? "justify-end" : "justify-start")}>
                                 <span className={cn("text-[10px]", isMine ? "text-chat-sent-fg/60" : "text-muted-foreground")}>
-                                    {message.timestamp}
+                                    {new Date(message.createdAt).toLocaleTimeString([], {
+                                        hour: "2-digit",
+                                        minute: "2-digit",
+                                    })}
                                 </span>
                                 {message.isEdited && (
                                     <span className={cn("text-[10px]", isMine ? "text-chat-sent-fg/60" : "text-muted-foreground")}>· edited</span>

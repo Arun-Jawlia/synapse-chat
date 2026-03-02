@@ -3,6 +3,7 @@ import { socket } from "@/socket/socket";
 import { chatsApi } from "../api/chats.api";
 import { messagesApi } from "../api/message.api";
 import { aiApi } from "../api/ai.api";
+import { encryptMessage } from "@/lib/e2ee/encrypt";
 
 type Message = any;
 
@@ -13,6 +14,8 @@ type ChatState = {
   loading: boolean;
   error: string | null;
   listenersInitialized: boolean;
+  sessionKeys: Record<string, CryptoKey>;
+  setSessionKey: (chatId: string, key: CryptoKey) => void;
 
   /* Core */
   setCurrentChat: (chat: any | null) => void;
@@ -52,6 +55,15 @@ export const useChatStore = create<ChatState>((set, get) => ({
     set({ currentChat: chat, messages: [] });
   },
 
+  sessionKeys: {} as Record<string, CryptoKey>,
+  setSessionKey: (chatId: string, key: CryptoKey) =>
+    set((state) => ({
+      sessionKeys: {
+        ...state.sessionKeys,
+        [chatId]: key,
+      },
+    })),
+
   /* ---------------- LOAD MESSAGES ---------------- */
   loadMessages: async (chatId) => {
     try {
@@ -64,15 +76,20 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   /* ---------------- SEND MESSAGE ---------------- */
-  sendMessage: (text, replyTo) => {
+  sendMessage: async (text, replyTo) => {
     const { currentChat } = get();
+    const { sessionKeys } = get();
+    const chatId = currentChat?._id;
+    const key = chatId ? sessionKeys[chatId] : null;
+    if (!currentChat || !text.trim() || !key) return;
 
-    if (!currentChat || !text.trim()) return;
-
+    const encrypted = await encryptMessage(key, text.trim());
     socket.emit("message:send", {
       chatId: currentChat._id,
-      text,
+      text: text.trim(),
+      iv: encrypted.iv,
       replyTo: replyTo || null,
+      ciphertext: encrypted.ciphertext,
     });
 
     set({ replyTo: null });
