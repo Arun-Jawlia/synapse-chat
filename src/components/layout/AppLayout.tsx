@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth.store";
 import { authApi } from "@/api/auth.api";
 import { socket } from "@/socket/socket";
+import { UserAvatar } from "../chat/UserAvatar";
 
 const navItems = [
   { icon: MessageCircle, label: "Chat", path: "/chat" },          // conversations
@@ -19,12 +20,12 @@ const navItems = [
 export const AppLayout = ({ children }: { children: ReactNode }) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const logoutStore = useAuthStore((s) => s.logout);
+  const { user, logout } = useAuthStore();
 
   const handleLogout = async () => {
     await authApi.logout();
     socket.disconnect();
-    logoutStore();
+    logout();
     navigate("/");
   };
 
@@ -60,12 +61,16 @@ export const AppLayout = ({ children }: { children: ReactNode }) => {
           })}
         </nav>
 
-        <button
-          onClick={handleLogout}
-          className="h-9 w-9 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-        >
-          <LogOut className="h-4 w-4" />
-        </button>
+        <div className="flex">
+
+          <UserAvatar src={user.avatar?.url || undefined} name={user?.name || "User"} />
+          <button
+            onClick={handleLogout}
+            className="h-9 w-9 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
+        </div>
       </header>
 
       {/* Content */}

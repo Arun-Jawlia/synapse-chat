@@ -8,19 +8,21 @@ import { useAuthInit } from "./hooks/useAuthInit";
 import { useEffect } from "react";
 import { useChatListStore } from "./store/chatList.store";
 import { useChatStore } from "./store/chat.store";
-import { useSocketPresence } from "./hooks/useSocketPresence";
+import { usePresence } from "./hooks/usePresence";
+import { useSocket } from "./hooks/useSocket";
 
 const queryClient = new QueryClient();
 
 function App() {
   const { loading } = useAuthInit();
-  useSocketPresence()
+  usePresence();
+  useSocket();
 
   useEffect(() => {
     useChatListStore.getState().loadChats();
     useChatStore.getState().initializeSocketListeners();
     useChatListStore.getState().initializeSocketListeners();
-  }, [])
+  }, []);
 
   if (loading) {
     return (

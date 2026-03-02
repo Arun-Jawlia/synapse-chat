@@ -17,18 +17,18 @@ interface ChatHeaderProps {
 
 export const ChatHeader = ({ chat, onViewProfile }: ChatHeaderProps) => {
   const me = useAuthStore((s) => s.user);
-  const onlineUsers = usePresenceStore((s) => s.onlineUsers);
+  const presence = usePresenceStore(s => s.users) || {};
 
   const isPrivate = chat.type === "private";
   const isAiChat = chat.type === "ai";
 
-  const { title, isOnline } = useMemo(() => {
+  const { title, isOnline, lastSeen } = useMemo(() => {
     if (chat.type === "group") {
-      return { title: chat.title || "Group", isOnline: null };
+      return { title: chat.title || "Group", isOnline: null, lastSeen: null };
     }
 
     if (isAiChat) {
-      return { title: "AI Assistant", isOnline: null };
+      return { title: "AI Assistant", isOnline: null, lastSeen: null };
     }
 
     if (isPrivate && me) {
@@ -36,17 +36,19 @@ export const ChatHeader = ({ chat, onViewProfile }: ChatHeaderProps) => {
         (m: any) => String(m._id) !== String(me.id)
       );
 
-      const online =
-        other?._id && onlineUsers[String(other._id)] === true;
+      const isOnline = other?._id && presence?.[String(other?._id)]?.status === "online";
+      const lastSeen = presence?.[String(other?._id)]?.lastSeen
 
       return {
         title: other?.name || "Private Chat",
-        isOnline: !!online,
+        isOnline: !!isOnline,
+        lastSeen : lastSeen || 0
       };
     }
 
-    return { title: "Chat", isOnline: null };
-  }, [chat, me, onlineUsers, isAiChat, isPrivate]);
+    return { title: "Chat", isOnline: null, lastSeen: null };
+  }, [chat, me, presence, isAiChat, isPrivate]);
+
 
   return (
     <div className="h-16 px-4 flex items-center justify-between border-b border-border bg-card">
@@ -55,7 +57,7 @@ export const ChatHeader = ({ chat, onViewProfile }: ChatHeaderProps) => {
         <div>
           <h3 className="font-semibold text-sm text-foreground">{title}</h3>
           <p className="text-xs text-muted-foreground">
-            {isOnline ? "Online" : `Last seen ${chat.lastSeen || "recently"}`}
+            {isOnline ? "Online" : `Last seen ${lastSeen && new Date(lastSeen).toLocaleTimeString() || "recently"}`}
           </p>
         </div>
       </div>
