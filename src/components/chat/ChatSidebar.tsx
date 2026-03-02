@@ -18,7 +18,8 @@ export const ChatSidebar = ({ chats = [], activeChat, onSelectChat }: ChatSideba
   const [search, setSearch] = useState("");
   const user = useAuthStore(s => s.user);
   const { loadChats } = useChatListStore();
-  const { onlineUsers } = usePresenceStore();
+  const presence = usePresenceStore(s => s.users) || {};
+  console.log("Presence data in ChatSidebar:", presence);
 
   /* ---------- CHAT META ---------- */
   const getChatMeta = (chat: any) => {
@@ -37,12 +38,12 @@ export const ChatSidebar = ({ chats = [], activeChat, onSelectChat }: ChatSideba
     }
 
     const other = chat.members?.find((m: any) => m._id !== user?.id);
-    const isChatOnline = !!onlineUsers[String(other?._id)];
+    const chatStatus = presence?.[String(other?._id)]?.status
 
     return {
       name: other?.name || "User",
       avatar: other?.avatar?.url || "",
-      status: isChatOnline ? "online" : "offline",
+      status: chatStatus || `offline`
     };
   };
 

@@ -71,7 +71,6 @@ const ChatPage = () => {
 
   }, [currentChat?._id]);  // 👈 important change
 
-  console.log("Current Chat:", currentChat);
 
   return (
     <AppLayout>
