@@ -1,15 +1,19 @@
+import { exportPublicKey, generateIdentityKeyPair } from "@/lib/e2ee/identity";
 import { api } from "./axios";
+import { savePrivateKey } from "@/lib/e2ee/keyStorage";
 
 interface IRegister {
   name: string;
   username: string;
   email: string;
   password: string;
+  publicKey: string;
 }
 interface ILogin {
   email: string;
   password: string;
 }
+
 
 export const authApi = {
   register: async (payload: IRegister) => {
@@ -36,11 +40,14 @@ export const authApi = {
     await api.post("/auth/avatar", formData, {
       headers: { "Content-Type": "multipart/form-data" },
     }),
-  changePassword: async (payload: {oldPassword: string; newPassword: string;}) => {
+  changePassword: async (payload: {
+    oldPassword: string;
+    newPassword: string;
+  }) => {
     const res = await api.put("/auth/change-password", payload);
     return res.data;
   },
-  updateProfile: async (payload: {name: string; username: string;}) => {
+  updateProfile: async (payload: { name: string; username: string }) => {
     const res = await api.post("/auth/update-profile", payload);
     return res.data;
   },
