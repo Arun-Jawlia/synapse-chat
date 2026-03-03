@@ -9,6 +9,7 @@ import NotificationsPage from "../pages/NotificationsPage";
 import NotFound from "../pages/NotFound";
 import FriendRequestsPage from "@/pages/FriendRequest";
 import ProfilePage from "@/pages/ProfilePage";
+import RestoreIdentityPage from "@/pages/RestoreIdentityPage";
 
 
 export const AllRoutes = () => {
@@ -73,6 +74,14 @@ export const AllRoutes = () => {
         element={
           <ProtectedRoute>
             <ProfilePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/restore-identity"
+        element={
+          <ProtectedRoute>
+            <RestoreIdentityPage />
           </ProtectedRoute>
         }
       />
