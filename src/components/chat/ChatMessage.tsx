@@ -90,6 +90,8 @@ export const ChatMessage = () => {
     decryptAll();
   }, [messages, currentChat?._id, sessionKeys]);
 
+  console.log(decryptedMessages)
+
   return (
     <div ref={scrollRef} className="flex-1 overflow-y-auto scrollbar-thin px-4 py-3 pb-7 space-y-0.5">
       {/* {(currentChat && sessionKeys[currentChat._id]

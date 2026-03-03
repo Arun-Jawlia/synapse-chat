@@ -11,6 +11,7 @@ import {
 import { useAuthStore } from "@/store/auth.store";
 import { useChatStore } from "@/store/chat.store";
 import { OptimizedMedia } from "./MediaMessage";
+import { MessageContent } from "./TextMessage";
 
 interface MessageProps {
     message: Message;
@@ -76,7 +77,7 @@ export const MessageItem = ({ message, key }: MessageProps) => {
             return;
         }
         editMessage(message._id, trimmed);
-        setIsEditing(false);
+        cancelEdit();
     };
 
     const handleDeleteMe = () => deleteForMe(message._id);
@@ -91,8 +92,11 @@ export const MessageItem = ({ message, key }: MessageProps) => {
             </div>
         );
     }
+    const cancelEdit = () => {
+        setIsEditing(false);
+        setEditText(message.text || "");
+    };
 
-    console.log(message.createdAt)
 
     return (
         <div className={cn("flex group mb-1", isMine ? "justify-end" : "justify-start")}>
@@ -116,20 +120,40 @@ export const MessageItem = ({ message, key }: MessageProps) => {
                             )}
                             {isThinking ? (
                                 <p className="italic text-purple-500">🤖 Thinking...</p>
-                            ) : isEditing ? (
-                                <input
-                                    ref={editInputRef}
-                                    value={editText}
-                                    onChange={(e) => setEditText(e.target.value)}
-                                    onKeyDown={(e) => {
-                                        if (e.key === "Enter") handleEdit();
-                                        if (e.key === "Escape") setIsEditing(false);
-                                    }}
-                                    className="border rounded px-2 py-1 text-sm w-full"
-                                />
-                            ) : (
-                                message.text && <p className="leading-relaxed">{message.text}</p>
-                            )}
+                            ) :
+                                isEditing ? (
+                                    <div className="px-3.5 py-2 rounded-2xl bg-chat-sent text-chat-sent-fg" >
+                                        <input
+                                            ref={editInputRef}
+                                            value={editText}
+                                            onChange={(e) => setEditText(e.target.value)}
+                                            onKeyDown={(e) => {
+                                                if (e.key === "Enter") handleEdit();
+                                                if (e.key === "Escape") cancelEdit();
+                                            }}
+                                            className="border rounded px-2 py-1 text-sm w-full text-black"
+                                        />
+
+                                        <div className="flex gap-2 mt-2">
+                                            <button
+                                                onClick={handleEdit}
+                                                className="text-xs px-2 py-1 rounded bg-green-500 text-white"
+                                            >
+                                                Save
+                                            </button>
+
+                                            <button
+                                                onClick={cancelEdit}
+                                                className="text-xs px-2 py-1 rounded border"
+                                            >
+                                                Cancel
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                ) : (
+                                    message.text && <MessageContent message={message} isAI={isAI} />
+                                )}
                             <div className={cn("flex items-center gap-1 mt-1", isMine ? "justify-end" : "justify-start")}>
                                 <span className={cn("text-[10px]", isMine ? "text-chat-sent-fg/60" : "text-muted-foreground")}>
                                     {new Date(message.createdAt).toLocaleTimeString([], {
@@ -144,7 +168,8 @@ export const MessageItem = ({ message, key }: MessageProps) => {
                             </div>
                         </div>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent side={isMine ? "left" : "right"} align="start">
+
+                    {!isEditing && <DropdownMenuContent side={isMine ? "left" : "right"} align="start">
                         <DropdownMenuItem onClick={() => setShowReactions(true)}>
                             <Smile className="h-4 w-4 mr-2" /> React
                         </DropdownMenuItem>
@@ -168,7 +193,7 @@ export const MessageItem = ({ message, key }: MessageProps) => {
                                 <Trash2 className="h-4 w-4 mr-2" /> Delete for everyone
                             </DropdownMenuItem>
                         )}
-                    </DropdownMenuContent>
+                    </DropdownMenuContent>}
                 </DropdownMenu>
 
                 {reactions.length > 0 && (
@@ -194,6 +219,6 @@ export const MessageItem = ({ message, key }: MessageProps) => {
                     </div>
                 )}
             </div>
-        </div>
+        </div >
     );
 };

@@ -9,17 +9,9 @@ import { useAuthStore } from "@/store/auth.store";
 import { authApi } from "@/api/auth.api";
 import { toast } from "sonner";
 import { exportPublicKey, generateIdentityKeyPair } from "@/lib/e2ee/identity";
-import { savePrivateKey } from "@/lib/e2ee/keyStorage";
-
-const generatePublicKey = async () => {
-  const keyPair = await generateIdentityKeyPair();
-  await savePrivateKey(keyPair.privateKey);
-  const public_Key = await exportPublicKey(keyPair.publicKey);
-  return public_Key;
-};
-
-
-
+import { loadPrivateKey, savePrivateKey } from "@/lib/e2ee/keyStorage";
+import { usersApi } from "@/api/users.api";
+import { encryptPrivateKeyForBackup } from "@/lib/e2ee/encrypt";
 
 const AuthPage = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -28,18 +20,21 @@ const AuthPage = () => {
     username: "",
     email: "",
     password: "",
+    backupPassword: ""
   });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const setUser = useAuthStore((s) => s.setUser);
   const { isAuthenticated, authChecked } = useAuthStore();
   const [error, setError] = useState("");
+  const [showBackupPassword, setShowBackupPassword] = useState(false)
   const nav = useNavigate();
   const [fieldErrors, setFieldErrors] = useState({
     name: "",
     username: "",
     email: "",
     password: "",
+    backupPassword: ""
   });
 
   const updateField = (key: string, value: string) => {
@@ -75,6 +70,15 @@ const AuthPage = () => {
         errors.password =
           "Password must be 8+ chars with uppercase, lowercase & number";
       }
+      if (
+        form.backupPassword.length < 8 ||
+        !/[A-Z]/.test(form.backupPassword) ||
+        !/[a-z]/.test(form.backupPassword) ||
+        !/[0-9]/.test(form.backupPassword)
+      ) {
+        errors.password =
+          "backupPassword must be 8+ chars with uppercase, lowercase & number";
+      }
     } else {
       if (!form.password) errors.password = "Password required";
     }
@@ -93,27 +97,55 @@ const AuthPage = () => {
 
     try {
       const data = isLogin
-        ? await authApi.login({
-          email: form.email,
-          password: form.password,
-        })
-        : await authApi.register({
-          name: form.name.trim(),
-          username: form.username.trim(),
-          email: form.email.trim(),
-          password: form.password,
-          publicKey: await generatePublicKey()
-        });
+        ? await handleLogin()
+        : await handleRegister()
 
       setUser(data.user);
       toast.success(isLogin ? "Logged in successfully" : "Account created successfully");
-      nav("/chat");
+      const existing = await loadPrivateKey();
+
+      if (!existing) {
+        nav("/restore-identity");
+      } else {
+        nav("/chat");
+      }
     } catch (err: any) {
       toast.error(err?.response?.data?.message || "Auth failed");
     } finally {
       setLoading(false);
     }
   };
+
+  const handleLogin = async () => {
+    const data = await authApi.login({
+      email: form.email,
+      password: form.password,
+    })
+
+    return data
+  }
+
+  const handleRegister = async () => {
+
+    const keyPair = await generateIdentityKeyPair();
+    const public_Key = await exportPublicKey(keyPair.publicKey);
+    const data = await authApi.register({
+      name: form.name.trim(),
+      username: form.username.trim(),
+      email: form.email.trim(),
+      password: form.password,
+      publicKey: public_Key
+    });
+    await savePrivateKey(keyPair.privateKey);
+    const privateKeyRaw = await crypto.subtle.exportKey("pkcs8", keyPair.privateKey);
+    const backup = await encryptPrivateKeyForBackup(
+      privateKeyRaw,
+      form.backupPassword
+    );
+    console.log(backup)
+    await usersApi.saveEncryptedKey(backup);
+    return data
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
@@ -190,6 +222,22 @@ const AuthPage = () => {
                 )}
               </div>
             </div>
+            {!isLogin && <div>
+              <Label htmlFor="password" className="text-foreground">Password</Label>
+              <div className="relative mt-1.5">
+                <Input id="password" type={showBackupPassword ? "text" : "password"} placeholder="••••••••" value={form.backupPassword} onChange={(e) => updateField("backupPassword", e.target.value)} />
+                <button
+                  type="button"
+                  onClick={() => setShowBackupPassword(!showBackupPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  {showBackupPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+                {fieldErrors.backupPassword && (
+                  <p className="text-xs text-red-500 mt-1">{fieldErrors.backupPassword}</p>
+                )}
+              </div>
+            </div>}
             <Button
               type="submit"
               disabled={loading}

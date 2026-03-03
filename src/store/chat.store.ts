@@ -4,6 +4,7 @@ import { chatsApi } from "../api/chats.api";
 import { messagesApi } from "../api/message.api";
 import { aiApi } from "../api/ai.api";
 import { encryptMessage } from "@/lib/e2ee/encrypt";
+import { decryptMessage } from "@/lib/e2ee/decrypt";
 
 type Message = any;
 
@@ -110,9 +111,26 @@ export const useChatStore = create<ChatState>((set, get) => ({
     socket.emit("message:read", { chatId });
   },
 
+  // /* ---------------- EDIT MESSAGE ---------------- */
+  // editMessage: (messageId, text) => {
+  //   socket.emit("message:edit", { messageId, text });
+  // },
   /* ---------------- EDIT MESSAGE ---------------- */
-  editMessage: (messageId, text) => {
-    socket.emit("message:edit", { messageId, text });
+  editMessage: async (messageId, text) => {
+    const { currentChat, sessionKeys } = get();
+    const chatId = currentChat?._id;
+    const key = chatId ? sessionKeys[chatId] : null;
+
+    if (!chatId || !text.trim() || !key) return;
+
+    const encrypted = await encryptMessage(key, text.trim());
+
+    socket.emit("message:edit", {
+      messageId,
+      chatId,
+      iv: encrypted.iv,
+      ciphertext: encrypted.ciphertext,
+    });
   },
 
   /* ---------------- DELETE FOR EVERYONE ---------------- */
@@ -169,13 +187,45 @@ export const useChatStore = create<ChatState>((set, get) => ({
       }));
     });
 
-    socket.on("message:edited", ({ messageId, text, editedAt }) => {
-      set((state) => ({
-        messages: state.messages.map((m) =>
-          m._id === messageId ? { ...m, text, isEdited: true, editedAt } : m,
-        ),
-      }));
-    });
+    // socket.on("message:edited", ({ messageId, text, editedAt }) => {
+    //   set((state) => ({
+    //     messages: state.messages.map((m) =>
+    //       m._id === messageId ? { ...m, text, isEdited: true, editedAt } : m,
+    //     ),
+    //   }));
+    // });
+
+    socket.on(
+      "message:edited",
+      async ({ messageId, iv, ciphertext, editedAt }) => {
+        const { currentChat, sessionKeys } = get();
+        const chatId = currentChat?._id;
+        const key = chatId ? sessionKeys[chatId] : null;
+
+        if (!key || !ciphertext || !iv) return;
+
+        try {
+          const decryptedText = await decryptMessage(key, iv, ciphertext);
+
+          set((state) => ({
+            messages: state.messages.map((m) =>
+              m._id === messageId
+                ? {
+                    ...m,
+                    text: decryptedText,
+                    iv,
+                    ciphertext,
+                    isEdited: true,
+                    editedAt,
+                  }
+                : m,
+            ),
+          }));
+        } catch (err) {
+          console.error("Failed to decrypt edited message:", err);
+        }
+      },
+    );
 
     socket.on("message:deleted", ({ messageId }) => {
       set((state) => ({
