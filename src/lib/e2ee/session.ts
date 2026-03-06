@@ -1,6 +1,8 @@
+import { useChatStore } from "@/store/chat.store";
+
 export const deriveSessionKey = async (
   myPrivateKey: CryptoKey,
-  theirPublicKey: CryptoKey
+  theirPublicKey: CryptoKey,
 ) => {
   return window.crypto.subtle.deriveKey(
     {
@@ -13,32 +15,27 @@ export const deriveSessionKey = async (
       length: 256,
     },
     false,
-    ["encrypt", "decrypt"]
+    ["encrypt", "decrypt"],
   );
 };
-// export const deriveSessionKey = async (
-//   myPrivateKey: CryptoKey,
-//   myUserId: string,
-//   theirPublicKey: CryptoKey,
-//   theirUserId: string
-// ) => {
 
-//   const isInitiator = myUserId < theirUserId;
+export async function regenerateSessionKey(chatId, myPrivateKey, otherPublicKey) {
+  const shared = await window.crypto.subtle.deriveBits(
+    {
+      name: "ECDH",
+      public: otherPublicKey,
+    },
+    myPrivateKey,
+    256,
+  );
 
-//   const privateKey = isInitiator ? myPrivateKey : myPrivateKey;
-//   const publicKey = theirPublicKey;
+  const aesKey = await window.crypto.subtle.importKey(
+    "raw",
+    shared,
+    { name: "AES-GCM" },
+    false,
+    ["encrypt", "decrypt"],
+  );
 
-//   return window.crypto.subtle.deriveKey(
-//     {
-//       name: "ECDH",
-//       public: publicKey,
-//     },
-//     privateKey,
-//     {
-//       name: "AES-GCM",
-//       length: 256,
-//     },
-//     false,
-//     ["encrypt", "decrypt"]
-//   );
-// };
+  useChatStore.getState().setSessionKey(chatId, aesKey);
+}

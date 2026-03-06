@@ -13,16 +13,12 @@ import { useChatStore } from "@/store/chat.store";
 import { OptimizedMedia } from "./MediaMessage";
 import { MessageContent } from "./TextMessage";
 
-interface MessageProps {
-    message: Message;
-    key: string;
-}
 
 const emojiList = ["❤️", "😂", "😮", "😢", "👍", "🔥"];
 
-export const MessageItem = ({ message, key }: MessageProps) => {
+export const MessageItem = ({ message, key }: any) => {
     const { user } = useAuthStore()
-    const isAI = message.senderId === null;
+    const isAI = message.senderId === null
     const [isEditing, setIsEditing] = useState(false);
     const [editText, setEditText] = useState(message.text || "");
     const editInputRef = useRef<HTMLInputElement | null>(null);
@@ -37,7 +33,7 @@ export const MessageItem = ({ message, key }: MessageProps) => {
 
     const isMine = !isAI && String(senderId) === String(user?.id);
     const [showReactions, setShowReactions] = useState(false);
-    const [reactions, setReactions] = useState(message.reactions || []);
+    const reactions = message.reactions || {}
 
 
     const {
@@ -68,7 +64,9 @@ export const MessageItem = ({ message, key }: MessageProps) => {
         }
     }, [isEditing, message.text]);
 
-    const handleReply = () => setReplyTo(message);
+    const handleReply = () => {
+        setReplyTo(message);
+    };
 
     const handleEdit = () => {
         const trimmed = editText.trim();
@@ -78,6 +76,7 @@ export const MessageItem = ({ message, key }: MessageProps) => {
         }
         editMessage(message._id, trimmed);
         cancelEdit();
+        // setIsEditing(false)
     };
 
     const handleDeleteMe = () => deleteForMe(message._id);
@@ -97,12 +96,11 @@ export const MessageItem = ({ message, key }: MessageProps) => {
         setEditText(message.text || "");
     };
 
-
     return (
         <div className={cn("flex group mb-1", isMine ? "justify-end" : "justify-start")}>
             <div className="relative max-w-[75%]">
                 <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
+                    <DropdownMenuTrigger asChild disabled={isEditing}>
                         <div
                             className={cn(
                                 "px-3.5 py-2 rounded-2xl text-sm cursor-pointer transition-shadow hover:shadow-md",
@@ -128,7 +126,13 @@ export const MessageItem = ({ message, key }: MessageProps) => {
                                             value={editText}
                                             onChange={(e) => setEditText(e.target.value)}
                                             onKeyDown={(e) => {
-                                                if (e.key === "Enter") handleEdit();
+                                                e.stopPropagation();
+
+                                                if (e.key === "Enter") {
+                                                    e.preventDefault();
+                                                    handleEdit();
+                                                }
+
                                                 if (e.key === "Escape") cancelEdit();
                                             }}
                                             className="border rounded px-2 py-1 text-sm w-full text-black"
@@ -136,14 +140,20 @@ export const MessageItem = ({ message, key }: MessageProps) => {
 
                                         <div className="flex gap-2 mt-2">
                                             <button
-                                                onClick={handleEdit}
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    handleEdit();
+                                                }}
                                                 className="text-xs px-2 py-1 rounded bg-green-500 text-white"
                                             >
                                                 Save
                                             </button>
 
                                             <button
-                                                onClick={cancelEdit}
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    cancelEdit();
+                                                }}
                                                 className="text-xs px-2 py-1 rounded border"
                                             >
                                                 Cancel
@@ -152,7 +162,21 @@ export const MessageItem = ({ message, key }: MessageProps) => {
                                     </div>
 
                                 ) : (
-                                    message.text && <MessageContent message={message} isAI={isAI} />
+                                    <>
+                                        {/* REPLY PREVIEW */}
+                                        {message.replyTo && (
+                                            <div className="mb-1 px-2 py-1 bg-muted rounded text-xs border-l-2 border-primary">
+                                                <p className="text-[11px] text-primary font-semibold">
+                                                    Reply
+                                                </p>
+
+                                                <p className="text-[11px] truncate text-muted-foreground">
+                                                    {message.replyTo.text || "Media"}
+                                                </p>
+                                            </div>
+                                        )}
+                                        <MessageContent message={message} isAI={isAI} />
+                                    </>
                                 )}
                             <div className={cn("flex items-center gap-1 mt-1", isMine ? "justify-end" : "justify-start")}>
                                 <span className={cn("text-[10px]", isMine ? "text-chat-sent-fg/60" : "text-muted-foreground")}>
@@ -196,13 +220,18 @@ export const MessageItem = ({ message, key }: MessageProps) => {
                     </DropdownMenuContent>}
                 </DropdownMenu>
 
-                {reactions.length > 0 && (
+                {Object.values(reactions).some((users) => users.length > 0) && (
                     <div className={cn("flex gap-0.5 mt-0.5", isMine ? "justify-end" : "justify-start")}>
-                        {reactions.map((r, i) => (
-                            <span key={i} className="bg-card border border-border rounded-full px-1.5 py-0.5 text-xs shadow-sm">
-                                {r.emoji}
-                            </span>
-                        ))}
+                        {Object.entries(reactions)
+                            .filter(([_, users]) => users.length > 0)
+                            .map(([emoji, users]) => (
+                                <span
+                                    key={emoji}
+                                    className="bg-card border border-border rounded-full px-1.5 py-0.5 text-xs shadow-sm"
+                                >
+                                    {emoji} {users.length}
+                                </span>
+                            ))}
                     </div>
                 )}
 

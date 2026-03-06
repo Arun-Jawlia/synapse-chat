@@ -8,7 +8,8 @@ import { decryptMessage } from "@/lib/e2ee/decrypt";
 
 
 export const ChatMessage = () => {
-  const { messages, typingUsers, currentChat } = useChatStore();
+  const { typingUsers, currentChat } = useChatStore();
+  const messages = useChatStore(s=>s.messages)
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const shouldAutoScrollRef = useRef(true);
@@ -90,19 +91,17 @@ export const ChatMessage = () => {
     decryptAll();
   }, [messages, currentChat?._id, sessionKeys]);
 
-  console.log(decryptedMessages)
-
   return (
     <div ref={scrollRef} className="flex-1 overflow-y-auto scrollbar-thin px-4 py-3 pb-7 space-y-0.5">
-      {/* {(currentChat && sessionKeys[currentChat._id]
+      {(currentChat && sessionKeys[currentChat._id]
         ? decryptedMessages
         : messages
       ).map((message) => (
         <MessageItem key={message._id} message={message} />
-      ))} */}
-      {decryptedMessages.length > 0 && decryptedMessages.map((message) => (
-        <MessageItem key={message._id} message={message} />
       ))}
+      {/* {decryptedMessages.length > 0 && decryptedMessages.map((message) => (
+        <MessageItem key={message._id} message={message} />
+      ))} */}
 
       {typingUsers.length > 0 && <TypingIndicator />}
       <div ref={bottomRef} />
