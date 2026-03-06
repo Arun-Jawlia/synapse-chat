@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Paperclip, Send, Smile } from "lucide-react";
+import { Paperclip, Send, Smile, X } from "lucide-react";
 import { useChatStore } from "@/store/chat.store";
 import { socket } from "@/socket/socket";
 import { uploadsApi } from "@/api/uploads.api";
 import { VoiceRecorder } from "./VoiceRecorder";
 import { MediaPreview } from "./MediaPreview";
-import { encryptMessage } from "@/lib/e2ee/encrypt";
+import { useAuthStore } from "@/store/auth.store";
 
 export const MessageInput = () => {
   const [text, setText] = useState("");
@@ -13,11 +13,18 @@ export const MessageInput = () => {
   const [preview, setPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
-  const { sendMessage, currentChat, sendAiMessage } = useChatStore();
+  const {
+    sendMessage,
+    currentChat,
+    sendAiMessage,
+    replyTo,
+    setReplyTo
+  } = useChatStore();
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isTypingRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [fileType, setFileType] = useState<"image" | "video" | "audio" | null>(null);
+  const { user } = useAuthStore()
 
   useEffect(() => {
     return () => {
@@ -27,6 +34,7 @@ export const MessageInput = () => {
 
   const chatId = currentChat?._id;
   const isAiChat = currentChat?.type === "ai"
+  const isMine = String(replyTo?.senderId?._id || replyTo?.senderId) === user?.id;
 
   const startTyping = () => {
     if (!chatId || isTypingRef.current || currentChat?.type === "ai") return;
@@ -112,12 +120,14 @@ export const MessageInput = () => {
       }
       // TEXT MESSAGE
       else {
-        sendMessage(text.trim());
+        sendMessage(text.trim(), replyTo?._id || null);
       }
 
       // reset UI
       setText("");
       removeFile();
+      // 🔥 reset reply
+      setReplyTo(null);
     } finally {
       setUploading(false);
     }
@@ -153,6 +163,22 @@ export const MessageInput = () => {
               Uploading… {progress}%
             </div>
           )}
+        </div>
+      )}
+      {replyTo && (
+        <div className="px-4 pt-3 pb-1 flex items-center gap-3">
+          <div className="flex-1 bg-muted rounded-xl px-3 py-2 border-l-4 border-primary">
+            <p className="text-xs font-medium text-primary">
+              Replying to {isMine ? "yourself" : replyTo?.senderId?.name || "message"}
+            </p>
+            <p className="text-xs text-muted-foreground truncate mt-0.5">{replyTo.text || "Media"}</p>
+          </div>
+          <button
+            onClick={() => setReplyTo(null)}
+            className="h-7 w-7 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
       )}
       <div className="flex items-end gap-2">

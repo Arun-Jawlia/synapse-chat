@@ -20,6 +20,7 @@ type ChatState = {
 
   /* Core */
   setCurrentChat: (chat: any | null) => void;
+  clearChatState: () => void;
   loadMessages: (chatId: string) => Promise<void>;
   sendMessage: (text: string, replyTo?: string | null) => void;
   markAsRead: (chatId: string) => void;
@@ -55,7 +56,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
   setCurrentChat: (chat) => {
     set({ currentChat: chat, messages: [] });
   },
-
+  clearChatState: () => {
+    set({
+      messages: [],
+      typingUsers: [],
+    });
+  },
   sessionKeys: {} as Record<string, CryptoKey>,
   setSessionKey: (chatId: string, key: CryptoKey) =>
     set((state) => ({
@@ -147,7 +153,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
     await messagesApi.deleteForMe(messageId);
 
     set((state) => ({
-      messages: state.messages.filter((m) => m._id !== messageId),
+      messages: state.messages.filter(
+        (m) => String(m._id) !== String(messageId),
+      ),
     }));
   },
 
@@ -180,7 +188,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
     socket.on("message:new", ({ chatId, message }) => {
       const { currentChat } = get();
-      if (!currentChat || currentChat._id !== chatId) return;
+      if (!currentChat || currentChat._id === chatId)
 
       set((state) => ({
         messages: [...state.messages, message],
@@ -203,27 +211,22 @@ export const useChatStore = create<ChatState>((set, get) => ({
         const key = chatId ? sessionKeys[chatId] : null;
 
         if (!key || !ciphertext || !iv) return;
+        const decryptedText = await decryptMessage(key, ciphertext, iv);
 
-        try {
-          const decryptedText = await decryptMessage(key, iv, ciphertext);
-
-          set((state) => ({
-            messages: state.messages.map((m) =>
-              m._id === messageId
-                ? {
-                    ...m,
-                    text: decryptedText,
-                    iv,
-                    ciphertext,
-                    isEdited: true,
-                    editedAt,
-                  }
-                : m,
-            ),
-          }));
-        } catch (err) {
-          console.error("Failed to decrypt edited message:", err);
-        }
+        set((state) => ({
+          messages: state.messages.map((m) =>
+            m._id === messageId
+              ? {
+                  ...m,
+                  text: decryptedText,
+                  iv,
+                  ciphertext,
+                  isEdited: true,
+                  editedAt,
+                }
+              : m,
+          ),
+        }));
       },
     );
 

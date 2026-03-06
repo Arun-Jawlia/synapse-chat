@@ -20,7 +20,7 @@ import { importPublicKey } from "@/lib/e2ee/identity";
 
 const ChatPage = () => {
   const { chats, loadChats } = useChatListStore();
-  const { messages, loadMessages, setCurrentChat } =
+  const {loadMessages, setCurrentChat, clearChatState } =
     useChatStore();
   const [activeChat, setActiveChat] = useState<string | null>(null);
   const currentChat = chats.find(c => c._id === activeChat);
@@ -29,17 +29,16 @@ const ChatPage = () => {
   const prevChatIdRef = useRef<string | null>(null);
   const [showUserInfo, setShowUserInfo] = useState(false);
   const [forwardMsg, setForwardMsg] = useState<any | null>(null);
-  const [replyTo, setReplyTo] = useState<any | null>(null);
   const { user } = useAuthStore();
 
   useEffect(() => {
     loadChats();
   }, [])
 
-  const handleSelectChat = (chatId: string) => {
-    if (chatId === activeChat) return;
-    setActiveChat(chatId);
-  };
+const handleSelectChat = (chatId: string) => {
+  if (chatId === activeChat) return;
+  setActiveChat(chatId);
+};
 
   useEffect(() => {
     const open = params.get("open");
