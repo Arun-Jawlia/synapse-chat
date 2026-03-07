@@ -54,7 +54,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   /* ---------------- SET CURRENT CHAT ---------------- */
   setCurrentChat: (chat) => {
-    set({ currentChat: chat, messages: [] });
+    set({ currentChat: chat, messages: []});
   },
   clearChatState: () => {
     set({
