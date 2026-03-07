@@ -8,8 +8,8 @@ import { decryptMessage } from "@/lib/e2ee/decrypt";
 
 
 export const ChatMessage = () => {
-  const { typingUsers, currentChat } = useChatStore();
-  const messages = useChatStore(s=>s.messages)
+  const { typingUsers, currentChat, loading } = useChatStore();
+  const messages = useChatStore(s => s.messages)
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const shouldAutoScrollRef = useRef(true);
@@ -90,6 +90,10 @@ export const ChatMessage = () => {
 
     decryptAll();
   }, [messages, currentChat?._id, sessionKeys]);
+
+  if (loading) {
+    return <div>Message are loading... Please wait </div>
+  }
 
   return (
     <div ref={scrollRef} className="flex-1 overflow-y-auto scrollbar-thin px-4 py-3 pb-7 space-y-0.5">
