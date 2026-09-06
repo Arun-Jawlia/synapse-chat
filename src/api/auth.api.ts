@@ -1,6 +1,4 @@
-import { exportPublicKey, generateIdentityKeyPair } from "@/lib/e2ee/identity";
 import { api } from "./axios";
-import { savePrivateKey } from "@/lib/e2ee/keyStorage";
 
 interface IRegister {
   name: string;

@@ -142,7 +142,6 @@ const AuthPage = () => {
       privateKeyRaw,
       form.backupPassword
     );
-    console.log(backup)
     await usersApi.saveEncryptedKey(backup);
     return data
   }
@@ -223,7 +222,7 @@ const AuthPage = () => {
               </div>
             </div>
             {!isLogin && <div>
-              <Label htmlFor="password" className="text-foreground">Password</Label>
+              <Label htmlFor="password" className="text-foreground">Encryption Password (Be Careful while entering)</Label>
               <div className="relative mt-1.5">
                 <Input id="password" type={showBackupPassword ? "text" : "password"} placeholder="••••••••" value={form.backupPassword} onChange={(e) => updateField("backupPassword", e.target.value)} />
                 <button

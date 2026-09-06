@@ -1,21 +1,45 @@
 import { useChatStore } from "@/store/chat.store";
 
+// export const deriveSessionKey = async (
+//   myPrivateKey: CryptoKey,
+//   theirPublicKey: CryptoKey,
+// ) => {
+//   return window.crypto.subtle.deriveKey(
+//     {
+//       name: "ECDH",
+//       public: theirPublicKey,
+//     },
+//     myPrivateKey,
+//     {
+//       name: "AES-GCM",
+//       length: 256,
+//     },
+//     false,
+//     ["encrypt", "decrypt"],
+//   );
+// };
+
 export const deriveSessionKey = async (
   myPrivateKey: CryptoKey,
-  theirPublicKey: CryptoKey,
+  theirPublicKey: CryptoKey
 ) => {
-  return window.crypto.subtle.deriveKey(
+  const sharedSecret = await crypto.subtle.deriveBits(
     {
       name: "ECDH",
       public: theirPublicKey,
     },
     myPrivateKey,
+    256
+  );
+
+  return crypto.subtle.importKey(
+    "raw",
+    sharedSecret,
     {
       name: "AES-GCM",
-      length: 256,
     },
     false,
-    ["encrypt", "decrypt"],
+    ["encrypt", "decrypt"]
   );
 };
 

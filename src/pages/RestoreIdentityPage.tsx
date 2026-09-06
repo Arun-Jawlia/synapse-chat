@@ -9,7 +9,6 @@ import { usersApi } from "@/api/users.api";
 import { toast } from "sonner";
 import { generateIdentityKeyPair, exportPublicKey } from "@/lib/e2ee/identity";
 import { useAuthStore } from "@/store/auth.store";
-import { authApi } from "@/api/auth.api";
 import { decryptPrivateKeyFromBackup } from "@/lib/e2ee/decrypt";
 
 const RestoreIdentityPage = () => {

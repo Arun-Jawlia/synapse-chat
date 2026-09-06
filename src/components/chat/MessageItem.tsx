@@ -96,7 +96,6 @@ export const MessageItem = ({ message, key }: any) => {
         setEditText(message.text || "");
     };
 
-    console.log(message)
 
     return (
         <div className={cn("flex group mb-1", isMine ? "justify-end" : "justify-start")}>

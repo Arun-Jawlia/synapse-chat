@@ -54,7 +54,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   /* ---------------- SET CURRENT CHAT ---------------- */
   setCurrentChat: (chat) => {
-    set({ currentChat: chat, messages: []});
+    set({ currentChat: chat, messages: [] });
   },
   clearChatState: () => {
     set({
@@ -84,22 +84,27 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   /* ---------------- SEND MESSAGE ---------------- */
   sendMessage: async (text, replyTo) => {
-    const { currentChat } = get();
-    const { sessionKeys } = get();
+    const { currentChat, sessionKeys } = get();
     const chatId = currentChat?._id;
     const key = chatId ? sessionKeys[chatId] : null;
     if (!currentChat || !text.trim() || !key) return;
 
     const encrypted = await encryptMessage(key, text.trim());
-    socket.emit("message:send", {
+    const result = await socket.timeout(10000).emitWithAck("message:send", {
       chatId: currentChat._id,
-      text: text.trim(),
+      text: null,
       iv: encrypted.iv,
       replyTo: replyTo || null,
       ciphertext: encrypted.ciphertext,
     });
 
-    set({ replyTo: null });
+    if (!result?.ok) {
+      throw new Error(result?.error || "Failed to send message");
+    }
+
+    set({
+      replyTo: null,
+    });
   },
 
   sendAiMessage: async (text) => {
@@ -189,10 +194,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
     socket.on("message:new", ({ chatId, message }) => {
       const { currentChat } = get();
       if (!currentChat || currentChat._id === chatId)
-
-      set((state) => ({
-        messages: [...state.messages, message],
-      }));
+        set((state) => ({
+          messages: [...state.messages, message],
+        }));
     });
 
     // socket.on("message:edited", ({ messageId, text, editedAt }) => {

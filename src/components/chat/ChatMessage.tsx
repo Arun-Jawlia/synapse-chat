@@ -57,13 +57,32 @@ export const ChatMessage = () => {
 
   useEffect(() => {
     const decryptAll = async () => {
-      if (!currentChat) return;
+      if (!currentChat) {
+        console.log("❌ No current chat");
+        return;
+      }
 
-      const key = sessionKeys[currentChat._id];
-      if (!key) return;
+      const chatId = currentChat._id;
+      const key = sessionKeys[chatId];
+
+      console.log("🔐 DECRYPT DEBUG", {
+        chatId,
+        hasKey: !!key,
+        keyType: key?.type,
+        algorithm: key?.algorithm,
+        messageCount: messages.length,
+      });
+
+      if (!key) {
+        console.log("❌ No session key for chat:", chatId);
+        return;
+      }
       const decrypted = await Promise.all(
         messages.map(async (msg) => {
-          if (!msg.ciphertext || !msg.iv) return msg;
+          if (!msg.ciphertext || !msg.iv) {
+            console.log("⚠️ Message missing ciphertext/iv:", msg._id);
+            return msg;
+          }
 
           try {
             const text = await decryptMessage(
@@ -71,12 +90,19 @@ export const ChatMessage = () => {
               msg.ciphertext,
               msg.iv
             );
+            console.log("✅ Decrypted:", msg._id);
 
             return {
               ...msg,
               text
             };
-          } catch {
+          } catch (error) {
+
+            console.error(
+              "❌ Decryption failed:",
+              msg._id,
+              error
+            );
             return {
               ...msg,
               text: "🔒 Unable to decrypt"
@@ -84,6 +110,8 @@ export const ChatMessage = () => {
           }
         })
       );
+
+      console.log(decrypted)
 
       setDecryptedMessages(decrypted);
     };
@@ -97,7 +125,7 @@ export const ChatMessage = () => {
 
   return (
     <div ref={scrollRef} className="flex-1 overflow-y-auto scrollbar-thin px-4 py-3 pb-7 space-y-0.5">
-      {(currentChat && sessionKeys[currentChat._id]
+      {(currentChat && sessionKeys[currentChat?._id]
         ? decryptedMessages
         : messages
       ).map((message) => (
