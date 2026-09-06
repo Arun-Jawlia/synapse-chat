@@ -1,14 +1,28 @@
-import { create } from "zustand";
-import { socket } from "@/socket/socket";
-import { chatsApi } from "../api/chats.api";
-import { messagesApi } from "../api/message.api";
-import { aiApi } from "../api/ai.api";
-import { encryptMessage } from "@/lib/e2ee/encrypt";
-import { decryptMessage } from "@/lib/e2ee/decrypt";
+import { store, useAppDispatch, useAppSelector } from "./index";
+import {
+  setCurrentChat as setCurrentChatAction,
+  clearChatState as clearChatStateAction,
+  setSessionKey as setSessionKeyAction,
+  fetchMessages,
+  sendMessageAction,
+  sendAiMessageAction,
+  editMessageAction,
+  deleteForEveryoneAction,
+  deleteForMeAction,
+  reactToMessageAction,
+  starMessageAction,
+  unstarMessageAction,
+  markAsReadAction,
+  setReplyTo as setReplyToAction,
+} from "./slices/chatSlice";
+import {
+  initializeChatSocketListeners,
+  cleanupChatSocketListeners,
+} from "./socketListeners";
 
 type Message = any;
 
-type ChatState = {
+export type ChatState = {
   currentChat: any | null;
   messages: Message[];
   typingUsers: string[];
@@ -16,16 +30,14 @@ type ChatState = {
   error: string | null;
   listenersInitialized: boolean;
   sessionKeys: Record<string, CryptoKey>;
-  setSessionKey: (chatId: string, key: CryptoKey) => void;
+  replyTo: Message | null;
 
-  /* Core */
+  setSessionKey: (chatId: string, key: CryptoKey) => void;
   setCurrentChat: (chat: any | null) => void;
   clearChatState: () => void;
   loadMessages: (chatId: string) => Promise<void>;
   sendMessage: (text: string, replyTo?: string | null) => void;
   markAsRead: (chatId: string) => void;
-
-  /* Message Actions */
   editMessage: (messageId: string, text: string) => void;
   deleteForEveryone: (messageId: string) => void;
   deleteForMe: (messageId: string) => Promise<void>;
@@ -33,264 +45,116 @@ type ChatState = {
   starMessage: (messageId: string) => Promise<void>;
   unstarMessage: (messageId: string) => Promise<void>;
   sendAiMessage: (text: string) => Promise<void>;
-
-  /* Reply */
-  replyTo: Message | null;
   setReplyTo: (msg: Message | null) => void;
 
-  /* Socket */
   initializeSocketListeners: () => void;
   cleanupListeners: () => void;
 };
 
-export const useChatStore = create<ChatState>((set, get) => ({
-  currentChat: null,
-  messages: [],
-  typingUsers: [],
-  loading: false,
-  error: null,
-  replyTo: null,
-  listenersInitialized: false,
+export function useChatStore(): ChatState;
+export function useChatStore<T>(selector?: (state: ChatState) => T): T;
+export function useChatStore<T>(selector?: (state: ChatState) => T): any {
+  const dispatch = useAppDispatch();
+  const chatState = useAppSelector((state) => state.chat);
 
-  /* ---------------- SET CURRENT CHAT ---------------- */
-  setCurrentChat: (chat) => {
-    set({ currentChat: chat, messages: []});
-  },
-  clearChatState: () => {
-    set({
-      messages: [],
-      typingUsers: [],
-    });
-  },
-  sessionKeys: {} as Record<string, CryptoKey>,
-  setSessionKey: (chatId: string, key: CryptoKey) =>
-    set((state) => ({
-      sessionKeys: {
-        ...state.sessionKeys,
-        [chatId]: key,
-      },
-    })),
+  const methods: ChatState = {
+    ...chatState,
+    setSessionKey: (chatId: string, key: CryptoKey) =>
+      dispatch(setSessionKeyAction({ chatId, key })),
+    setCurrentChat: (chat: any | null) => dispatch(setCurrentChatAction(chat)),
+    clearChatState: () => dispatch(clearChatStateAction()),
+    loadMessages: async (chatId: string) => {
+      await dispatch(fetchMessages(chatId)).unwrap();
+    },
+    sendMessage: (text: string, replyTo?: string | null) => {
+      dispatch(sendMessageAction({ text, replyTo }));
+    },
+    markAsRead: (chatId: string) => {
+      dispatch(markAsReadAction(chatId));
+    },
+    editMessage: (messageId: string, text: string) => {
+      dispatch(editMessageAction({ messageId, text }));
+    },
+    deleteForEveryone: (messageId: string) => {
+      dispatch(deleteForEveryoneAction(messageId));
+    },
+    deleteForMe: async (messageId: string) => {
+      await dispatch(deleteForMeAction(messageId)).unwrap();
+    },
+    reactToMessage: (messageId: string, emoji: string) => {
+      dispatch(reactToMessageAction({ messageId, emoji }));
+    },
+    starMessage: async (messageId: string) => {
+      await dispatch(starMessageAction(messageId)).unwrap();
+    },
+    unstarMessage: async (messageId: string) => {
+      await dispatch(unstarMessageAction(messageId)).unwrap();
+    },
+    sendAiMessage: async (text: string) => {
+      await dispatch(sendAiMessageAction(text)).unwrap();
+    },
+    setReplyTo: (msg: Message | null) => dispatch(setReplyToAction(msg)),
 
-  /* ---------------- LOAD MESSAGES ---------------- */
-  loadMessages: async (chatId) => {
-    try {
-      set({ loading: true });
-      const data = await chatsApi.messages(chatId);
-      set({ messages: data.messages, loading: false });
-    } catch (err) {
-      set({ error: "Failed to load messages", loading: false });
-    }
-  },
+    initializeSocketListeners: () => {
+      initializeChatSocketListeners();
+    },
+    cleanupListeners: () => {
+      cleanupChatSocketListeners();
+    },
+  };
 
-  /* ---------------- SEND MESSAGE ---------------- */
-  sendMessage: async (text, replyTo) => {
-    const { currentChat } = get();
-    const { sessionKeys } = get();
-    const chatId = currentChat?._id;
-    const key = chatId ? sessionKeys[chatId] : null;
-    if (!currentChat || !text.trim() || !key) return;
+  if (selector) {
+    return selector(methods);
+  }
 
-    const encrypted = await encryptMessage(key, text.trim());
-    socket.emit("message:send", {
-      chatId: currentChat._id,
-      text: text.trim(),
-      iv: encrypted.iv,
-      replyTo: replyTo || null,
-      ciphertext: encrypted.ciphertext,
-    });
+  return methods;
+}
 
-    set({ replyTo: null });
-  },
+useChatStore.getState = () => {
+  const chatState = store.getState().chat;
+  return {
+    ...chatState,
+    setSessionKey: (chatId: string, key: CryptoKey) =>
+      store.dispatch(setSessionKeyAction({ chatId, key })),
+    setCurrentChat: (chat: any | null) => store.dispatch(setCurrentChatAction(chat)),
+    clearChatState: () => store.dispatch(clearChatStateAction()),
+    loadMessages: async (chatId: string) => {
+      await store.dispatch(fetchMessages(chatId)).unwrap();
+    },
+    sendMessage: (text: string, replyTo?: string | null) => {
+      store.dispatch(sendMessageAction({ text, replyTo }));
+    },
+    markAsRead: (chatId: string) => {
+      store.dispatch(markAsReadAction(chatId));
+    },
+    editMessage: (messageId: string, text: string) => {
+      store.dispatch(editMessageAction({ messageId, text }));
+    },
+    deleteForEveryone: (messageId: string) => {
+      store.dispatch(deleteForEveryoneAction(messageId));
+    },
+    deleteForMe: async (messageId: string) => {
+      await store.dispatch(deleteForMeAction(messageId)).unwrap();
+    },
+    reactToMessage: (messageId: string, emoji: string) => {
+      store.dispatch(reactToMessageAction({ messageId, emoji }));
+    },
+    starMessage: async (messageId: string) => {
+      await store.dispatch(starMessageAction(messageId)).unwrap();
+    },
+    unstarMessage: async (messageId: string) => {
+      await store.dispatch(unstarMessageAction(messageId)).unwrap();
+    },
+    sendAiMessage: async (text: string) => {
+      await store.dispatch(sendAiMessageAction(text)).unwrap();
+    },
+    setReplyTo: (msg: Message | null) => store.dispatch(setReplyToAction(msg)),
 
-  sendAiMessage: async (text) => {
-    const { currentChat } = get();
-    if (!currentChat || currentChat.type !== "ai") return;
-    await aiApi.send(text);
-
-    // set((state) => ({
-    //   messages: state.messages.filter((m) => m._id !== messageId),
-    // }));
-  },
-
-  /* ---------------- MARK AS READ ---------------- */
-  markAsRead: (chatId) => {
-    socket.emit("message:read", { chatId });
-  },
-
-  // /* ---------------- EDIT MESSAGE ---------------- */
-  // editMessage: (messageId, text) => {
-  //   socket.emit("message:edit", { messageId, text });
-  // },
-  /* ---------------- EDIT MESSAGE ---------------- */
-  editMessage: async (messageId, text) => {
-    const { currentChat, sessionKeys } = get();
-    const chatId = currentChat?._id;
-    const key = chatId ? sessionKeys[chatId] : null;
-
-    if (!chatId || !text.trim() || !key) return;
-
-    const encrypted = await encryptMessage(key, text.trim());
-
-    socket.emit("message:edit", {
-      messageId,
-      chatId,
-      iv: encrypted.iv,
-      ciphertext: encrypted.ciphertext,
-    });
-  },
-
-  /* ---------------- DELETE FOR EVERYONE ---------------- */
-  deleteForEveryone: async (messageId) => {
-    await messagesApi.deleteForEveryone(messageId);
-
-    // set((state) => ({
-    //   messages: state.messages.filter((m) => m._id !== messageId),
-    // }));
-  },
-
-  /* ---------------- DELETE FOR ME ---------------- */
-  deleteForMe: async (messageId) => {
-    await messagesApi.deleteForMe(messageId);
-
-    set((state) => ({
-      messages: state.messages.filter(
-        (m) => String(m._id) !== String(messageId),
-      ),
-    }));
-  },
-
-  /* ---------------- REACT ---------------- */
-  reactToMessage: (messageId, emoji) => {
-    socket.emit("message:react", { messageId, emoji });
-  },
-
-  /* ---------------- STAR ---------------- */
-  starMessage: async (messageId) => {
-    await messagesApi.star(messageId);
-  },
-
-  unstarMessage: async (messageId) => {
-    await messagesApi.unstar(messageId);
-  },
-
-  /* ---------------- REPLY ---------------- */
-  setReplyTo: (msg) => {
-    set({ replyTo: msg });
-  },
-
-  /* ---------------- SOCKET LISTENERS ---------------- */
-  initializeSocketListeners: () => {
-    const { listenersInitialized } = get();
-    if (listenersInitialized) return;
-
-    // 🔥 FIX: mark initialized FIRST
-    set({ listenersInitialized: true });
-
-    socket.on("message:new", ({ chatId, message }) => {
-      const { currentChat } = get();
-      if (!currentChat || currentChat._id === chatId)
-
-      set((state) => ({
-        messages: [...state.messages, message],
-      }));
-    });
-
-    // socket.on("message:edited", ({ messageId, text, editedAt }) => {
-    //   set((state) => ({
-    //     messages: state.messages.map((m) =>
-    //       m._id === messageId ? { ...m, text, isEdited: true, editedAt } : m,
-    //     ),
-    //   }));
-    // });
-
-    socket.on(
-      "message:edited",
-      async ({ messageId, iv, ciphertext, editedAt }) => {
-        const { currentChat, sessionKeys } = get();
-        const chatId = currentChat?._id;
-        const key = chatId ? sessionKeys[chatId] : null;
-
-        if (!key || !ciphertext || !iv) return;
-        const decryptedText = await decryptMessage(key, ciphertext, iv);
-
-        set((state) => ({
-          messages: state.messages.map((m) =>
-            m._id === messageId
-              ? {
-                  ...m,
-                  text: decryptedText,
-                  iv,
-                  ciphertext,
-                  isEdited: true,
-                  editedAt,
-                }
-              : m,
-          ),
-        }));
-      },
-    );
-
-    socket.on("message:deleted", ({ messageId }) => {
-      set((state) => ({
-        messages: state.messages.map((m) =>
-          m._id === messageId
-            ? {
-                ...m,
-                isDeletedForEveryone: true,
-                text: "This message was deleted",
-                mediaUrl: undefined,
-                mediaMeta: undefined,
-                type: "text", // 🔑 important
-                reactions: {},
-              }
-            : m,
-        ),
-      }));
-    });
-
-    socket.on("message:reaction", ({ messageId, emoji, userId, action }) => {
-      set((state) => ({
-        messages: state.messages.map((m) => {
-          if (m._id !== messageId) return m;
-
-          const reactions = { ...(m.reactions || {}) };
-          const users = new Set(reactions[emoji] || []);
-
-          action === "added" ? users.add(userId) : users.delete(userId);
-          reactions[emoji] = Array.from(users);
-
-          return { ...m, reactions };
-        }),
-      }));
-    });
-
-    socket.on("typing:start", ({ userId }) => {
-      set((state) => ({
-        typingUsers: state.typingUsers.includes(userId)
-          ? state.typingUsers
-          : [...state.typingUsers, userId],
-      }));
-    });
-
-    socket.on("typing:stop", ({ userId }) => {
-      set((state) => ({
-        typingUsers: state.typingUsers.filter((id) => id !== userId),
-      }));
-    });
-  },
-
-  cleanupListeners: () => {
-    const { listenersInitialized } = get();
-    if (!listenersInitialized) return;
-
-    socket.off("message:new");
-    socket.off("message:edited");
-    socket.off("message:deleted");
-    socket.off("message:reaction");
-    socket.off("typing:start");
-    socket.off("typing:stop");
-
-    // 🔥 reset flag
-    set({ listenersInitialized: false });
-  },
-}));
+    initializeSocketListeners: () => {
+      initializeChatSocketListeners();
+    },
+    cleanupListeners: () => {
+      cleanupChatSocketListeners();
+    },
+  };
+};

@@ -102,6 +102,7 @@ const handleSelectChat = (chatId: string) => {
     setupSessionKey();
   }, [currentChat?._id]);
 
+
   return (
     <AppLayout>
       <div className="flex h-[calc(100vh-56px)] overflow-hidden">
@@ -117,9 +118,9 @@ const handleSelectChat = (chatId: string) => {
               <ChatHeader chat={currentChat} onViewProfile={() => setShowUserInfo(true)} />
               <ChatMessage />
               <MessageInput />
-              {currentChat.type === 'private' && (
+              {currentChat?.type === 'private' && (
                 <UserInfoModal
-                  user={currentChat.members.find((m: any) => String(m._id) !== String(useAuthStore.getState().user?.id))}
+                  user={currentChat?.members?.find((m: any) => String(m._id) !== String(useAuthStore.getState().user?.id))}
                   open={showUserInfo}
                   onClose={() => setShowUserInfo(false)}
                 />

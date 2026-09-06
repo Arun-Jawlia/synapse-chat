@@ -1,49 +1,58 @@
-import { create } from "zustand";
-import { socket } from "../socket/socket";
-import { chatsApi } from "../api/chats.api";
+import { store, useAppDispatch, useAppSelector } from "./index";
+import {
+  fetchChats,
+  markChatRead as markChatReadAction,
+} from "./slices/chatListSlice";
+import { initializeChatListSocketListeners } from "./socketListeners";
 
 type Chat = any;
 
-type ChatListState = {
+export type ChatListState = {
   chats: Chat[];
   loading: boolean;
-
   loadChats: () => Promise<void>;
   markChatRead: (chatId: string) => void;
   initializeSocketListeners: () => void;
 };
 
-export const useChatListStore = create<ChatListState>((set, get) => ({
-  chats: [],
-  loading: false,
+export function useChatListStore(): ChatListState;
+export function useChatListStore<T>(selector?: (state: ChatListState) => T): T;
+export function useChatListStore<T>(selector?: (state: ChatListState) => T): any {
+  const dispatch = useAppDispatch();
+  const chatListState = useAppSelector((state) => state.chatList);
 
-  loadChats: async () => {
-    set({ loading: true });
-    const data = await chatsApi.list();
-    set({ chats: data.chats, loading: false });
-  },
+  const methods: ChatListState = {
+    ...chatListState,
+    loadChats: async () => {
+      await dispatch(fetchChats()).unwrap();
+    },
+    markChatRead: (chatId: string) => {
+      dispatch(markChatReadAction(chatId));
+    },
+    initializeSocketListeners: () => {
+      initializeChatListSocketListeners();
+    },
+  };
 
-  markChatRead: (chatId) =>
-    set((state) => ({
-      chats: state.chats.map((c) =>
-        c._id === chatId ? { ...c, unreadCount: 0 } : c,
-      ),
-    })),
+  if (selector) {
+    return selector(methods);
+  }
 
-  initializeSocketListeners: () => {
-    socket.on("chat:update", ({ chatId, lastMessage, incrementUnread }) => {
-      set((state) => ({
-        chats: state.chats.map((c) => {
-          if (c._id !== chatId) return c;
-          return {
-            ...c,
-            lastMessage,
-            unreadCount: incrementUnread
-              ? (c.unreadCount || 0) + 1
-              : c.unreadCount,
-          };
-        }),
-      }));
-    });
-  },
-}));
+  return methods;
+}
+
+useChatListStore.getState = () => {
+  const chatListState = store.getState().chatList;
+  return {
+    ...chatListState,
+    loadChats: async () => {
+      await store.dispatch(fetchChats()).unwrap();
+    },
+    markChatRead: (chatId: string) => {
+      store.dispatch(markChatReadAction(chatId));
+    },
+    initializeSocketListeners: () => {
+      initializeChatListSocketListeners();
+    },
+  };
+};

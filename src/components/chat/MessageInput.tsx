@@ -93,6 +93,7 @@ export const MessageInput = () => {
 
 
   const handleSend = async () => {
+    console.log(chatId, text)
     if (!chatId) return;
     if (!text.trim() && !file) return;
     if (isAiChat) {

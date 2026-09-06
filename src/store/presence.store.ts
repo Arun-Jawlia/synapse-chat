@@ -1,108 +1,50 @@
-// // src/store/presence.store.ts
-// import { create } from "zustand";
-
-// type PresenceState = {
-//   onlineUsers: Record<string, true>;
-//   setOnline: (userId: string) => void;
-//   setOffline: (userId: string) => void;
-//   reset: () => void;
-// };
-
-// export const usePresenceStore = create<PresenceState>((set) => ({
-//   onlineUsers: {},
-
-//   setOnline: (userId) =>
-//     set((s) => ({
-//       onlineUsers: { ...s.onlineUsers, [userId]: true },
-//     })),
-
-//   setOffline: (userId) =>
-//     set((s) => {
-//       const next = { ...s.onlineUsers };
-//       delete next[userId];
-//       return { onlineUsers: next };
-//     }),
-
-//   // ⭐ REQUIRED for presence:sync
-//   reset: () => set({ onlineUsers: {} }),
-// }));
-
-import { create } from "zustand";
-
-// type PresenceState = {
-//   online: Record<string, boolean>;
-//   sync: (ids: string[]) => void;
-//   setOnline: (id: string) => void;
-//   setOffline: (id: string) => void;
-// };
-
-// export const usePresenceStore = create<PresenceState>((set) => ({
-//   online: {},
-
-//   sync: (ids) =>
-//     set(() => {
-//       const map: Record<string, boolean> = {};
-//       ids.forEach((id) => (map[id] = true));
-//       return { online: map };
-//     }),
-
-//   setOnline: (id) =>
-//     set((state) => ({
-//       online: { ...state.online, [id]: true },
-//     })),
-
-//   setOffline: (id) =>
-//     set((state) => ({
-//       online: { ...state.online, [id]: false },
-//     })),
-// }));
+import { store, useAppDispatch, useAppSelector } from "./index";
+import {
+  sync as syncAction,
+  setOnline as setOnlineAction,
+  setAway as setAwayAction,
+  setOffline as setOfflineAction,
+  PresenceUser,
+} from "./slices/presenceSlice";
 
 export type PresenceState = {
-  users: Record<
-    string,
-    {
-      status: "online" | "away" | "offline";
-      lastSeen?: number;
-    }
-  >;
-
+  users: Record<string, PresenceUser>;
   sync: (data: any) => void;
   setOnline: (id: string) => void;
   setAway: (id: string) => void;
   setOffline: (id: string, lastSeen?: number) => void;
 };
-export const usePresenceStore = create<PresenceState>((set) => ({
-  users: {},
 
-  sync: (data) =>
-    set((state) => ({
-      users: {
-        ...state.users,
-        ...(data || {}),
-      },
-    })),
+export function usePresenceStore(): PresenceState;
+export function usePresenceStore<T>(selector?: (state: PresenceState) => T): T;
+export function usePresenceStore<T>(selector?: (state: PresenceState) => T): any {
+  const dispatch = useAppDispatch();
+  const presenceState = useAppSelector((state) => state.presence);
 
-  setOnline: (id) =>
-    set((state) => ({
-      users: {
-        ...state.users,
-        [id]: { status: "online" },
-      },
-    })),
+  const methods: PresenceState = {
+    ...presenceState,
+    sync: (data: any) => dispatch(syncAction(data)),
+    setOnline: (id: string) => dispatch(setOnlineAction(id)),
+    setAway: (id: string) => dispatch(setAwayAction(id)),
+    setOffline: (id: string, lastSeen?: number) =>
+      dispatch(setOfflineAction({ id, lastSeen })),
+  };
 
-  setAway: (id) =>
-    set((state) => ({
-      users: {
-        ...state.users,
-        [id]: { status: "away" },
-      },
-    })),
+  if (selector) {
+    return selector(methods);
+  }
 
-  setOffline: (id, lastSeen) =>
-    set((state) => ({
-      users: {
-        ...state.users,
-        [id]: { status: "offline", lastSeen },
-      },
-    })),
-}));
+  return methods;
+}
+
+usePresenceStore.getState = () => {
+  const presenceState = store.getState().presence;
+  return {
+    ...presenceState,
+    sync: (data: any) => store.dispatch(syncAction(data)),
+    setOnline: (id: string) => store.dispatch(setOnlineAction(id)),
+    setAway: (id: string) => store.dispatch(setAwayAction(id)),
+    setOffline: (id: string, lastSeen?: number) =>
+      store.dispatch(setOfflineAction({ id, lastSeen })),
+  };
+};

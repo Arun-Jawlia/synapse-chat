@@ -6,8 +6,6 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { notificationsApi } from "@/api/notifications.api";
 import { socket } from "@/socket/socket";
-import { decryptMessage } from "@/lib/e2ee/decrypt";
-import { useChatStore } from "@/store/chat.store";
 
 const iconMap: any = {
   new_message: MessageCircle,
@@ -18,10 +16,7 @@ const iconMap: any = {
 
 const NotificationsPage = () => {
   const [notifications, setNotifications] = useState<any[]>([]);
-  const [decryptedNotifications, setDecryptedNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-
-  const { sessionKeys } = useChatStore();
 
   const loadNotifications = async () => {
     setLoading(true);
@@ -65,44 +60,6 @@ const NotificationsPage = () => {
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
-  // /**
-  //  * Decrypt notifications
-  //  */
-  // useEffect(() => {
-  //   const decryptAll = async () => {
-  //     const decrypted = await Promise.all(
-  //       notifications.map(async (notif) => {
-  //         if (!notif.ciphertext || !notif.iv) return notif;
-  //         console.log(notif)
-  //         // optional key if your notification has chatId
-  //         const key = sessionKeys?.[notif.chatId];
-  //         if (!key) return notif;
-
-  //         try {
-  //           const text = await decryptMessage(
-  //             key,
-  //             notif.ciphertext,
-  //             notif.iv
-  //           );
-
-  //           return {
-  //             ...notif,
-  //             text,
-  //           };
-  //         } catch {
-  //           return {
-  //             ...notif,
-  //             text: "🔒 Unable to decrypt",
-  //           };
-  //         }
-  //       })
-  //     );
-
-  //     setDecryptedNotifications(decrypted);
-  //   };
-
-  //   decryptAll();
-  // }, [notifications, sessionKeys]);
 
   return (
     <AppLayout>
